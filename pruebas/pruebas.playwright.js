@@ -1355,8 +1355,14 @@ async (page) => {
     await page.click('[data-accion="restablecer"]');
     cierto(!(await page.isVisible('text=Antes de la copia')), 'restablecer no borró la tarea');
     await page.click('#btn-ajustes');
+    // Los botones se ven con su nombre: «Descargar datos» y «Cargar datos», en el apartado «Tus datos».
+    cierto(await page.isVisible('#zona-datos >> text=Cargar datos') && await page.isVisible('#zona-datos >> text=Descargar datos'), 'faltan los botones de descargar y cargar datos');
+    // Un archivo que no es de esta app se rechaza con un aviso que dice por qué.
+    await page.setInputFiles('#archivo-importar', { name: 'fitness.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ajustes: {}, entrenos: [] })) });
+    await page.waitForFunction(() => document.querySelector('#tostada').textContent.includes('de la otra app'));
     await page.setInputFiles('#archivo-importar', ruta);
     await page.waitForSelector('text=Antes de la copia');
+    cierto((await page.textContent('#tostada')).includes('Datos cargados'), 'no avisa de que se han cargado');
   });
 
   await prueba('Datos de la versión 1 se actualizan sin perder nada, y la clave de antes de separar se borra', async () => {
@@ -1389,6 +1395,7 @@ async (page) => {
       await nuevo.click('#btn-sin-cuenta');
       await nuevo.waitForSelector('#h-bienvenida');
       igual(await nuevo.textContent('#h-bienvenida'), 'Te damos la bienvenida a MhVida', 'título de la bienvenida');
+      cierto(await nuevo.isVisible('#btn-bienvenida-copia >> text=Cargar mis datos'), 'la bienvenida no ofrece cargar datos');
       cierto((await nuevo.textContent('.bienvenida')).includes('sin cuenta'), 'la bienvenida no dice que va sin cuenta');
       await nuevo.fill('#bienvenida-nombre', 'Alex');
       await nuevo.click('#btn-empezar');

@@ -129,7 +129,8 @@ const Nucleo = (() => {
           <p class="ayuda">Zona horaria: ${zona}. Se cambia en Ajustes.</p>
           <div class="fila-botones">
             <button type="button" class="boton boton-primario" id="btn-empezar" data-accion="empezar">Empezar</button>
-            <button type="button" class="boton" id="btn-bienvenida-copia" data-accion="ajustes">Ya tengo una copia</button>
+            <button type="button" class="boton" id="btn-bienvenida-copia" data-accion="importar">Cargar mis datos</button>
+            <input type="file" id="archivo-importar" accept="application/json,.json" hidden>
           </div>
         </section>`;
     }
@@ -294,6 +295,15 @@ const Nucleo = (() => {
       extra() {
         return `
           ${zonaCuenta()}
+          <div class="zona-extra" id="zona-datos">
+            <h3 class="titulo-seccion">Tus datos</h3>
+            <p class="ayuda">Descarga todo lo de ${Util.escapar(TITULOS[INICIO])} en un archivo (.json), o carga un archivo descargado antes, aquí o en otro dispositivo. Al cargarlo, sustituye lo que hay ahora en la app.</p>
+            <div class="fila-botones">
+              <button type="button" class="boton" data-accion="exportar" id="btn-descargar-datos">Descargar datos</button>
+              <button type="button" class="boton" data-accion="importar" id="btn-cargar-datos">Cargar datos</button>
+              <input type="file" id="archivo-importar" accept="application/json,.json" hidden>
+            </div>
+          </div>
           <div class="zona-extra">
             <h3 class="titulo-seccion">Sincronización</h3>
             <p class="ayuda" id="estado-sincro">${textoSincro()}</p>
@@ -305,15 +315,6 @@ const Nucleo = (() => {
               <button type="button" class="boton" data-accion="guardar-clave">Usar esta clave</button>` : ''}
           </div>
           ${gancho('ajustesExtra', h) || ''}
-          <div class="zona-extra">
-            <h3 class="titulo-seccion">Copia de seguridad</h3>
-            <p class="ayuda">Descarga todos tus datos en un archivo, o recupéralos desde uno.</p>
-            <div class="fila-botones">
-              <button type="button" class="boton" data-accion="exportar">Descargar copia</button>
-              <button type="button" class="boton" data-accion="importar">Restaurar copia</button>
-              <input type="file" id="archivo-importar" accept="application/json,.json" hidden>
-            </div>
-          </div>
           <div class="zona-extra">
             <h3 class="titulo-seccion">${Util.conEjemplo() ? 'Datos de ejemplo' : 'Empezar de cero'}</h3>
             <p class="ayuda">${Util.conEjemplo() ? 'Borra todo lo que has apuntado y vuelve a cargar los datos de ejemplo.' : `Borra todo lo que has apuntado ${Cuentas.enCuenta ? 'en esta cuenta' : 'en este dispositivo'}.`} Tus ajustes se conservan.</p>
@@ -339,7 +340,7 @@ const Nucleo = (() => {
 
     function exportar() {
       descargar(estado, `${config.nombreCopia}-${contexto().hoy}.json`);
-      tostada('Copia descargada.');
+      tostada('Datos descargados.');
     }
 
     // ----- Cuenta -----
@@ -393,19 +394,25 @@ const Nucleo = (() => {
 
     async function importar(archivo) {
       let nuevo = null;
+      let leido = null;
       try {
-        const leido = JSON.parse(await archivo.text());
+        leido = JSON.parse(await archivo.text());
         if (leido && typeof leido.ajustes === 'object' && config.esCopia(leido)) nuevo = Datos.normalizar(leido);
       } catch { /* se avisa abajo */ }
-      if (!nuevo) return tostada(`Ese archivo no es una copia de ${TITULOS[INICIO]}.`);
-      if (!confirm('Se sustituirán todos los datos actuales por los de la copia. ¿Continuar?')) return;
+      if (!nuevo) {
+        // Los dos errores típicos: una cuenta exportada (va cifrada) o el archivo de la otra app.
+        if (leido?.formato === 'mhapps-cuenta') return tostada('Ese archivo es una cuenta exportada: cárgala desde «Importar», al iniciar sesión.');
+        if (leido && typeof leido.ajustes === 'object') return tostada(`Ese archivo es de la otra app: cárgalo allí, no en ${TITULOS[INICIO]}.`);
+        return tostada(`Ese archivo no son datos de ${TITULOS[INICIO]}.`);
+      }
+      if (!confirm('Se sustituirán todos los datos actuales por los del archivo. ¿Continuar?')) return;
       estado = nuevo;
       delete estado.ajustes.porEmpezar;   // restaurar desde la bienvenida también cuenta como empezar
       borrado = null;
       guardar();
       cerrarDialogo();
       pintar({ cambioDeRuta: true });
-      tostada('Copia restaurada.');
+      tostada('Datos cargados.');
     }
 
     function restablecer() {

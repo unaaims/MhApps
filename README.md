@@ -183,8 +183,8 @@ La clave se guarda **solo en tu dispositivo** y el móvil habla directamente con
 
 Como tus datos viven solo en tu dispositivo, **si borras la app o los datos del navegador, se pierden**. Haz copias de vez en cuando:
 
-- **Guardar:** Ajustes (el botón de arriba) → **Descargar copia**. Se descarga un archivo `.json` con todo lo de esa app. Guárdalo donde quieras (tu nube, tu correo, el ordenador).
-- **Recuperar o pasar a otro móvil:** instala la app en el móvil nuevo, pulsa **Ya tengo una copia** en la bienvenida (o ve a Ajustes) → **Restaurar copia** y elige el archivo.
+- **Descargar:** Ajustes (el botón de arriba) → apartado **Tus datos** → **Descargar datos**. Se descarga un archivo `.json` con todo lo de esa app. Guárdalo donde quieras (tu nube, tu correo, el ordenador).
+- **Cargar (recuperar o pasar a otro móvil):** Ajustes → **Tus datos** → **Cargar datos** y elige el archivo. En un móvil nuevo también puedes pulsar **Cargar mis datos** en la bienvenida. Lo que haya en la app se sustituye por lo del archivo.
 
 Cada app tiene su propia copia: si usas las dos, descarga una de cada. Con una cuenta, **Exportar cuenta** guarda las dos apps a la vez y cifradas (ver [Cuentas](#cuentas-usuario-y-contraseña-opcional)).
 
