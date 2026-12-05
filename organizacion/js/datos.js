@@ -1,16 +1,17 @@
-// Capa de datos de MhVida. Todo lo que toca localStorage vive en "Almacen":
-// para pasar a una base de datos basta con sustituir ese objeto.
+// Capa de datos de MhVida. Todo lo que toca el almacenamiento vive en "Almacen":
+// para pasar a una base de datos basta con sustituir ese objeto. Almacen no sabe si hay cuenta: se lo pide a
+// Cuentas (../comun/js/cuentas.js), que lo guarda en claro (sin cuenta) o cifrado con la contraseña (con cuenta).
 const Datos = (() => {
   const APP = 'organizacion';            // también es la carpeta de la app y su dirección en el servidor
-  const CLAVE = `mvo:${APP}:estado`;     // cada app su clave: las dos comparten el almacenamiento del navegador
+  const CLAVE = `mvo:${APP}:estado`;     // sin cuenta, cada app su clave: las dos comparten el almacenamiento del navegador
   const VERSION = 2;
 
   const Almacen = {
     leer() {
-      try { const texto = localStorage.getItem(CLAVE); return texto ? JSON.parse(texto) : null; } catch { return null; }
+      try { const texto = Cuentas.leer('estado'); return texto ? JSON.parse(texto) : null; } catch { return null; }
     },
     guardar(estado) {
-      try { localStorage.setItem(CLAVE, JSON.stringify(estado)); return true; } catch { return false; }
+      try { return Cuentas.escribir('estado', JSON.stringify(estado)); } catch { return false; }
     },
   };
 

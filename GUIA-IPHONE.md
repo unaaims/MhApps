@@ -48,7 +48,7 @@ El certificado (pasos 4 a 6) solo se instala una vez y sirve para las dos apps. 
 
 La app única de antes ya no existe en el servidor. Para pasar a las dos nuevas:
 
-1. **Antes de nada, en el PC:** reparte tus datos con `python herramientas/separar_estado.py` (ver el README). Sin ese paso el servidor no arranca.
+1. **Antes de nada, en el PC:** reparte tus datos con `python herramientas/separar_estado.py` (ver [DESARROLLO.md](DESARROLLO.md)). Sin ese paso el servidor no arranca.
 2. **Abre una vez el icono viejo** con el PC encendido, si quieres: se da cuenta de que ya no existe, borra su copia guardada y te manda a la página de las dos apps. No sube nada al PC, así que no puede estropear los datos nuevos.
 3. **Bórralo:** mantén pulsado el icono viejo → **Eliminar app**. Tus datos no se pierden: están en el PC, en los archivos de las apps nuevas.
 4. **Instala las dos nuevas** con los pasos 7 a 11.

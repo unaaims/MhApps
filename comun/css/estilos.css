@@ -1105,3 +1105,16 @@ body:has(.ia-boton) .cabecera-acciones { padding-right: 58px; }
 .bienvenida h1 { margin: 0; }
 .bienvenida-texto { color: var(--texto-2, inherit); margin: 0; }
 .bienvenida .fila-botones { margin-top: 6px; }
+
+/* Pantalla de acceso: iniciar sesión, crear cuenta o importarla (ver comun/js/cuentas.js) */
+.acceso .selector-tipo { grid-template-columns: repeat(3, 1fr); margin: 0; }
+.acceso-form { display: grid; gap: 2px; }
+.acceso-form[hidden] { display: none; }
+.acceso-form .campo .ayuda { margin: 0; }
+.acceso-form .boton-primario { justify-self: start; margin-top: 4px; }
+.acceso-casilla { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; cursor: pointer; }
+.acceso-error { color: var(--peligro); margin: 0; min-height: 1.2em; }
+.acceso-error:empty { min-height: 0; }
+.acceso-sin-cuenta { border-top: 1px solid var(--borde); padding-top: 14px; display: grid; gap: 6px; justify-items: start; }
+.acceso-sin-cuenta .ayuda { margin: 0; }
+.barra-inferior:empty { display: none; }   /* en la pantalla de acceso aún no hay secciones */

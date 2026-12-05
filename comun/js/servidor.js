@@ -40,7 +40,10 @@ const Servidor = (() => {
 
   function cabeceras() {
     const clave = leerClave();
-    return { 'X-MVO': '1', 'Content-Type': 'application/json', ...(clave ? { 'X-MVO-Clave': clave } : {}) };
+    // Con una cuenta del PC abierta va también su sesión (X-MVO-Sesion): la clave dice «este dispositivo puede
+    // hablar con el PC»; la sesión, «y es esta cuenta».
+    const sesion = typeof Cuentas !== 'undefined' ? Cuentas.cabeceras() : {};
+    return { 'X-MVO': '1', 'Content-Type': 'application/json', ...(clave ? { 'X-MVO-Clave': clave } : {}), ...sesion };
   }
 
   // fetch con las cabeceras propias y sin caché. Lanza si no hay red o si el PC no contesta a tiempo

@@ -1,5 +1,5 @@
 // Núcleo común de las dos apps (MhVida y MhFitness): estado, rutas, pintado, diálogos, borrar y deshacer,
-// ajustes, copia de seguridad, sincronización con el PC e instalación.
+// ajustes, copia de seguridad, cuentas, sincronización con el PC e instalación.
 //
 // Cada app llama a Nucleo.arrancar(config) desde su js/app.js con lo que es solo suyo: sus pantallas, su
 // navegación y sus acciones. El núcleo no sabe nada de tareas ni de entrenos: cuando pasa algo que no es
@@ -25,7 +25,22 @@
 //   alPlegar(el, h)                   evento «toggle» de un <details>
 //   alGuardar(h), alAdoptar(h), alConectar(h), alArrancar(h)
 const Nucleo = (() => {
+  // Antes de nada, la cuenta: si hace falta iniciar sesión, se pide aquí y la app arranca después, ya con los datos
+  // de esa cuenta descifrados en memoria (así el resto del código sigue leyendo y guardando de forma síncrona).
   function arrancar(config) {
+    const main = document.querySelector('#contenido');
+    const titulo = config.titulos[config.rutas[0]];
+    Cuentas.preparar(Datos.APP)
+      .then(async (paso) => {
+        if (paso !== 'acceso') return;
+        document.title = titulo;
+        await Cuentas.pantallaDeAcceso(main, { titulo, texto: config.bienvenida || '' });
+      })
+      .catch(() => { /* sin IndexedDB o sin cifrado: se sigue como siempre */ })
+      .then(() => iniciar(config));
+  }
+
+  function iniciar(config) {
     const $ = (selector) => document.querySelector(selector);
     const RUTAS = config.rutas;
     const TITULOS = config.titulos;
@@ -91,14 +106,22 @@ const Nucleo = (() => {
     }
 
     // ----- Bienvenida: la primera vez que se abre la app (sin datos) -----
-    // No hay cuentas ni contraseñas: los datos se quedan en este dispositivo. Solo se pide el nombre para el saludo.
+    // Solo se pide el nombre para el saludo. Dónde se guardan los datos depende de si hay cuenta (ver cuentas.js).
+    function textoDondeSeGuarda() {
+      if (!Cuentas.enCuenta) return 'Todo lo que apuntes se guarda solo en este dispositivo, sin cuenta. Descarga una copia de vez en cuando desde Ajustes.';
+      const u = Util.escapar(Cuentas.usuario);
+      return Cuentas.enElPC
+        ? `Estás en tu cuenta «${u}»: lo que apuntes se guarda cifrado con tu contraseña y se sincroniza con el PC.`
+        : `Estás en tu cuenta «${u}»: lo que apuntes se guarda cifrado con tu contraseña en este dispositivo. Para llevarla a otro, usa «Exportar cuenta» en Ajustes.`;
+    }
+
     function bienvenida() {
       const zona = Util.escapar(estado.ajustes.zona);
       return `
         <section class="bienvenida" aria-labelledby="h-bienvenida">
           <h1 id="h-bienvenida">Te damos la bienvenida a ${Util.escapar(TITULOS[INICIO])}</h1>
           <p class="bienvenida-texto">${config.bienvenida || ''}</p>
-          <p class="ayuda">Todo lo que apuntes se guarda solo en este dispositivo: no hay cuentas ni nube. Descarga una copia de vez en cuando desde Ajustes.</p>
+          <p class="ayuda">${textoDondeSeGuarda()}</p>
           <div class="campo">
             <label for="bienvenida-nombre">¿Cómo te llamas?</label>
             <input id="bienvenida-nombre" maxlength="40" autocomplete="given-name" placeholder="Tu nombre (opcional)">
@@ -137,6 +160,9 @@ const Nucleo = (() => {
 
     function textoSincro() {
       const i = Sincro.info;
+      if (Cuentas.enCuenta && !Cuentas.enElPC) return 'Tu cuenta está solo en este dispositivo, cifrada. Para tenerla en otro, expórtala (arriba, en «Cuenta») e impórtala allí.';
+      if (i.sinSesion) return 'El PC ya no reconoce la sesión de esta cuenta. Cierra sesión y vuelve a entrar con el PC encendido.';
+      if (Cuentas.enCuenta && !Sincro.info.activa && Servidor.disponible) return 'La sesión del PC está cerrada en este dispositivo. Cierra sesión y vuelve a entrar con el PC encendido para sincronizar.';
       if (Servidor.web) return 'Versión web: tus datos se guardan solo en este dispositivo y no se comparten con otros. Descarga una copia de vez en cuando (abajo) por si borras los datos del navegador.';
       if (!Servidor.disponible) return 'Desactivada: has abierto el archivo directamente. Arranca <code>servidor.py</code> para compartir los datos entre el PC y el móvil.';
       if (i.sinClave) return 'Este dispositivo no tiene la clave de acceso o no es la correcta. Escribe aquí la que muestra la ventana del servidor en el PC.';
@@ -267,6 +293,7 @@ const Nucleo = (() => {
       },
       extra() {
         return `
+          ${zonaCuenta()}
           <div class="zona-extra">
             <h3 class="titulo-seccion">Sincronización</h3>
             <p class="ayuda" id="estado-sincro">${textoSincro()}</p>
@@ -289,7 +316,7 @@ const Nucleo = (() => {
           </div>
           <div class="zona-extra">
             <h3 class="titulo-seccion">${Util.conEjemplo() ? 'Datos de ejemplo' : 'Empezar de cero'}</h3>
-            <p class="ayuda">${Util.conEjemplo() ? 'Borra todo lo que has apuntado y vuelve a cargar los datos de ejemplo.' : 'Borra todo lo que has apuntado en este dispositivo.'} Tus ajustes se conservan.</p>
+            <p class="ayuda">${Util.conEjemplo() ? 'Borra todo lo que has apuntado y vuelve a cargar los datos de ejemplo.' : `Borra todo lo que has apuntado ${Cuentas.enCuenta ? 'en esta cuenta' : 'en este dispositivo'}.`} Tus ajustes se conservan.</p>
             <button type="button" class="boton boton-peligro" data-accion="restablecer">${Util.conEjemplo() ? 'Restablecer datos de ejemplo' : 'Borrar todos mis datos'}</button>
           </div>`;
       },
@@ -300,15 +327,68 @@ const Nucleo = (() => {
       },
     };
 
-    function exportar() {
+    function descargar(datos, nombre) {
       const enlace = document.createElement('a');
-      enlace.href = URL.createObjectURL(new Blob([JSON.stringify(estado, null, 2)], { type: 'application/json' }));
-      enlace.download = `${config.nombreCopia}-${contexto().hoy}.json`;
+      enlace.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }));
+      enlace.download = nombre;
       document.body.append(enlace);
       enlace.click();
       enlace.remove();
       setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
+    }
+
+    function exportar() {
+      descargar(estado, `${config.nombreCopia}-${contexto().hoy}.json`);
       tostada('Copia descargada.');
+    }
+
+    // ----- Cuenta -----
+    function zonaCuenta() {
+      if (!Cuentas.enCuenta) {
+        return `
+          <div class="zona-extra">
+            <h3 class="titulo-seccion">Cuenta</h3>
+            <p class="ayuda" id="estado-cuenta">Estás usando la app sin cuenta: tus datos están en este dispositivo, sin contraseña.${Cuentas.disponibles() ? ' Con una cuenta (usuario y contraseña) van cifrados y puedes tener varias.' : ''}</p>
+            ${Cuentas.disponibles() ? '<button type="button" class="boton" data-accion="cuenta-acceso" id="btn-cuenta-acceso">Crear cuenta o iniciar sesión</button>' : ''}
+          </div>`;
+      }
+      const u = Util.escapar(Cuentas.usuario);
+      return `
+        <div class="zona-extra">
+          <h3 class="titulo-seccion">Cuenta</h3>
+          <p class="ayuda" id="estado-cuenta">Has iniciado sesión como <b>${u}</b>. Tus datos se guardan cifrados con tu contraseña${Cuentas.enElPC ? ' y se sincronizan con el PC' : ', solo en este dispositivo'}.</p>
+          <div class="fila-botones">
+            <button type="button" class="boton" data-accion="cuenta-salir" id="btn-cuenta-salir">Cerrar sesión</button>
+            <button type="button" class="boton" data-accion="cuenta-exportar" id="btn-cuenta-exportar">Exportar cuenta</button>
+          </div>
+          <p class="ayuda">«Exportar cuenta» descarga las dos apps de esta cuenta en un archivo cifrado. En otro dispositivo, elige «Importar» al iniciar sesión y escribe tu contraseña.</p>
+          <button type="button" class="boton boton-peligro" data-accion="cuenta-quitar" id="btn-cuenta-quitar">Quitar la cuenta de este dispositivo</button>
+        </div>`;
+    }
+
+    function exportarCuenta() {
+      const datos = Cuentas.exportar();
+      if (!datos) return;
+      descargar(datos, `cuenta-${Cuentas.usuario}-${contexto().hoy}.json`);
+      tostada('Cuenta exportada (cifrada).');
+    }
+
+    // Cambiar de cuenta es volver a empezar: se recarga la página y la pantalla de acceso decide.
+    async function cambiarDeCuenta(accion) {
+      if (accion === 'quitar') {
+        const aviso = Cuentas.enElPC
+          ? 'Se borrarán de este dispositivo los datos de esta cuenta. En el PC se quedan. ¿Continuar?'
+          : 'Se borrarán de este dispositivo los datos de esta cuenta y no están en ningún otro sitio salvo que la hayas exportado. ¿Continuar?';
+        if (!confirm(aviso)) return;
+        await Sincro.ahora();   // que lo último llegue al PC antes de irse
+        await Cuentas.quitarDeEsteDispositivo();
+      } else if (accion === 'salir') {
+        await Sincro.ahora();
+        await Cuentas.salir();
+      } else {
+        Cuentas.irAlAcceso();
+      }
+      location.reload();
     }
 
     async function importar(archivo) {
@@ -366,6 +446,10 @@ const Nucleo = (() => {
         case 'restablecer': restablecer(); break;
         case 'empezar': empezar(); break;
         case 'exportar': exportar(); break;
+        case 'cuenta-acceso': cambiarDeCuenta('acceso'); break;
+        case 'cuenta-salir': cambiarDeCuenta('salir'); break;
+        case 'cuenta-quitar': cambiarDeCuenta('quitar'); break;
+        case 'cuenta-exportar': exportarCuenta(); break;
         case 'importar': $('#archivo-importar').click(); break;
         case 'guardar-clave': {
           const clave = $('#c-clave').value.trim();
@@ -437,8 +521,8 @@ const Nucleo = (() => {
     });
 
     // Cambios hechos en otra pestaña.
-    window.addEventListener('storage', (ev) => {
-      if (ev.key !== Datos.CLAVE) return;
+    window.addEventListener('storage', async (ev) => {
+      if (!(await Cuentas.cambioEnOtraPestana(ev))) return;
       estado = Datos.cargar();
       repintarSinMolestar();
     });

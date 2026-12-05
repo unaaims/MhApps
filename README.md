@@ -1,297 +1,226 @@
 # MhVida y MhFitness
 
-Dos apps personales que comparten un servidor y una carpeta. Hasta el 2026-12-05 eran una sola, «Mi Vida Organizada»; se separaron porque mezclaba demasiadas cosas que no tienen que ver entre sí.
+Dos apps gratuitas para organizarte el día a día, sin anuncios y sin que tus datos salgan de tu móvil. Puedes usarlas sin registrarte o con una o varias cuentas protegidas con contraseña.
 
-| App | Dirección | Secciones | Datos en el PC |
-|---|---|---|---|
-| **MhVida** (organización) | `/organizacion/` | Inicio, Finanzas (+ Viajes), Documentos | `datos/organizacion.json` |
-| **MhFitness** | `/fitness/` | Hoy, Gimnasio (+ Entreno, Ejercicios), Comida (+ Recetas) | `datos/fitness.json` |
+- **MhVida** (icono ámbar): tareas, agenda del día, recordatorios diarios, finanzas, viajes con gastos compartidos y documentos.
+- **MhFitness** (icono verde): gimnasio con registro de series, plan semanal, constancia, biblioteca de ejercicios, comidas con calorías y macros, recetas y un entrenador personal con IA opcional.
 
-La raíz (`http://localhost:5173/`) enseña una página con un botón para cada app. Cada una se instala por separado en el móvil y tiene su propio icono (ámbar MhVida, verde MhFitness).
+Son **dos apps independientes**: cada una se instala por separado, con su propio icono, y se abre directamente. Si vas al gimnasio, abres MhFitness y listo. Puedes tener las dos o solo una.
 
-**MhVida:**
+| App | Dirección para instalarla |
+|---|---|
+| **MhVida** | **https://unaaims.github.io/MhApps/organizacion/** |
+| **MhFitness** | **https://unaaims.github.io/MhApps/fitness/** |
 
-- **Inicio**: un bloque **Hoy** con lo que toca (eventos con hora, tareas urgentes y los avisos de hoy y mañana), barra de **añadir rápido**, un resumen de cada sección con su dato clave, calendario, agenda, recordatorios diarios (medicación y suplementos), tareas y avisos de los próximos 7 días. El entreno ya no sale aquí: está en el Hoy de MhFitness.
-- **Finanzas**: gasto del mes frente al presupuesto por categoría, metas de ahorro y pagos fijos.
-- **Viajes** (dentro de Finanzas, sin sitio propio en la navegación): presupuesto de un viaje, gastos por concepto y cuentas entre quienes viajan.
-- **Documentos**: archivo de textos con búsqueda y detección de fechas de vencimiento, conectado a Obsidian. Las recetas ya no están aquí (ver Recetas, en MhFitness).
+(En https://unaaims.github.io/MhApps/ hay una página con un botón para cada una, por si no recuerdas las direcciones. Esa página no se instala: solo sirve para elegir.)
 
-**MhFitness:**
+---
 
-- **Hoy**: el entreno que toca (con «Empezar» o «Registrar»), las calorías del día y un resumen de Gimnasio y Comida.
-- **Gimnasio** (en este orden): entrenamientos guardados, plan de la semana, constancia (registro mensual), entrenos recientes (con sesión de fuerza por series), progreso por ejercicio, biblioteca de ejercicios y el entrenador con IA.
-- **Comida**: objetivos de calorías, macros y peso, comidas del día, evolución del peso y acceso a Recetas.
-- **Recetas** (dentro de Comida): las recetas que guardas, con kcal y macros por ración, ingredientes, preparación y el enlace a su vídeo. «Apuntar hoy» la pasa a las comidas del día.
-- Antes había una sola sección **Salud**; se separó en Gimnasio y Comida el 2026-12-03. Los enlaces antiguos a `#/salud` llevan a Gimnasio.
+## Índice
 
-## Separar los datos de la app de antes (una sola vez)
+1. [Cómo funcionan (y por qué no hace falta registrarse)](#cómo-funcionan-y-por-qué-no-hace-falta-registrarse)
+2. [Instalar en iPhone](#instalar-en-iphone)
+3. [Instalar en Android](#instalar-en-android)
+4. [Usarlas en el ordenador](#usarlas-en-el-ordenador)
+5. [Primeros pasos](#primeros-pasos)
+   - [Cuentas: usuario y contraseña (opcional)](#cuentas-usuario-y-contraseña-opcional)
+6. [Cómo usar MhVida](#cómo-usar-mhvida)
+7. [Cómo usar MhFitness](#cómo-usar-mhfitness)
+8. [Copias de seguridad y cambiar de móvil](#copias-de-seguridad-y-cambiar-de-móvil)
+9. [Preguntas frecuentes](#preguntas-frecuentes)
+10. [Avanzado: sincronizar con tu propio PC](#avanzado-sincronizar-con-tu-propio-pc)
+11. [Para desarrolladores](#para-desarrolladores)
 
-Si vienes de «Mi Vida Organizada», tus datos están en `datos/estado.json`. El servidor no arranca hasta que se reparten entre las dos apps (así ninguna empieza vacía por error):
+---
 
-```bash
-python herramientas/separar_estado.py --ensayo   # enseña qué iría a cada app y comprueba el recuento; no escribe nada
-python herramientas/separar_estado.py            # lo hace
-```
+## Cómo funcionan (y por qué no hace falta registrarse)
 
-- `datos/estado.json` **no se modifica ni se borra**; además se guarda una copia, `datos/estado.antes-de-separar-<fecha>.json`.
-- Crea `datos/organizacion.json` y `datos/fitness.json`. Los ajustes (nombre, zona horaria) van a las dos.
-- Los documentos «Receta: …» salen de Documentos (las recetas ya están en MhFitness → Recetas) y se guardan aparte en `datos/recetas-documentos-retirados.json`. Las notas de Obsidian no se tocan.
-- Si el recuento no cuadra o encuentra un apartado que no conoce, no escribe nada.
+No son apps de la App Store ni de Google Play: son **apps web instalables** (PWA). Se abren desde un enlace, se añaden a la pantalla de inicio y desde ahí se comportan como cualquier otra app: icono propio, pantalla completa y **funcionan sin internet**.
 
-## Empezar: la app arranca vacía
+- **Tus datos se guardan solo en tu dispositivo.** La web únicamente entrega el código de la app; lo que apuntas no se envía a ningún servidor. Por eso no hace falta registrarse. Si quieres, puedes crear [cuentas con contraseña](#cuentas-usuario-y-contraseña-opcional): siguen en tu dispositivo, pero cifradas.
+- **Cada dispositivo es independiente.** Lo que apuntas en el móvil no aparece en el ordenador ni en otro móvil. Para pasar tus datos de uno a otro, usa las [copias de seguridad](#copias-de-seguridad-y-cambiar-de-móvil) (o la [sincronización con tu PC](#avanzado-sincronizar-con-tu-propio-pc)).
+- **Se actualizan solas.** Al abrir la app con internet, si hay una versión nueva se descarga sola.
 
-Al abrir una app por primera vez sale una **bienvenida**: pide tu nombre (opcional) y nada más. No hay cuentas ni contraseñas: lo que apuntes se queda en ese dispositivo (o en tu PC, si usas el servidor). Para verla con datos de ejemplo, pon en la consola del navegador `localStorage.setItem('mvo:ejemplo', '1')` y en Ajustes pulsa «Restablecer datos de ejemplo»; las pruebas lo hacen así.
+## Instalar en iPhone
 
-## Extensiones privadas (carpeta `privado/`)
+Hace falta **Safari** (en iPhone, solo Safari permite instalar apps web).
 
-Lo que es solo tuyo no va al repositorio: `privado/` está en `.gitignore`, como `datos/`.
+1. Abre en Safari la dirección de la app que quieras: **…/MhApps/organizacion/** para MhVida o **…/MhApps/fitness/** para MhFitness (las direcciones completas están [arriba](#mhvida-y-mhfitness)).
+2. Pulsa **Compartir**: el cuadrado con la flecha hacia arriba, en la barra de abajo.
+3. Baja por el menú y elige **Añadir a pantalla de inicio** → **Añadir**.
+4. Abre la app **desde el icono nuevo** y úsala siempre desde ahí. En iPhone, Safari y la app instalada guardan los datos por separado: lo que apuntes en una pestaña de Safari no aparece en el icono.
 
-- `privado/<app>/*.js`: pantallas propias. Si existen, `servidor.py` las sirve en `/<app>/privado/`, mete su `<script>` antes de `js/app.js` y las añade a la caché sin conexión. Sin la carpeta, la app funciona igual (y la versión web nunca las lleva). Así vive, por ejemplo, un plan de dieta personal (`privado/fitness/dietas-datos.js` y `dietas.js`, que registran `DietasDatos` y `Modulos.dietas`; MhFitness enseña Dietas solo si existen).
-- `privado/herramientas/`: scripts personales. `privado/calendario.json`: qué calendario es de clases.
+Para tener la otra app, repite los pasos con su dirección. Tendrás dos iconos, cada uno con su app.
 
-## Cómo abrirlas
+> Si añades la página de los dos botones en lugar de una app, al abrir ese icono verás un aviso. Bórralo e instala cada app desde su dirección.
 
-**En el móvil, sin PC:** la versión web, en `https://unaaims.github.io/MhApps/`. Instalarla en iPhone y Android, paso a paso: [INSTALAR.md](INSTALAR.md). Se publica sola en cada push (`.github/workflows/pages.yml` + `herramientas/preparar_web.py`); sus datos se quedan en cada móvil.
+## Instalar en Android
 
-- **En el PC y en el iPhone (recomendada):** doble clic en `iniciar.bat`. Abre la página de las dos apps en el navegador del PC y deja una ventana con el servidor en marcha, que muestra lo necesario para el móvil. La primera vez, Windows pregunta si permites el acceso a la red: acéptalo para redes privadas. Los pasos del iPhone están en [GUIA-IPHONE.md](GUIA-IPHONE.md).
+Con **Chrome** (también funciona con Edge o Samsung Internet).
 
-- **Solo en este PC:**
+1. Abre en Chrome la dirección de la app que quieras: **…/MhApps/organizacion/** para MhVida o **…/MhApps/fitness/** para MhFitness (las direcciones completas están [arriba](#mhvida-y-mhfitness)).
+2. Chrome suele ofrecer **Instalar aplicación** en la parte de abajo. Si no aparece, abre el menú **⋮** (arriba a la derecha) → **Instalar aplicación** (en algunos móviles se llama **Añadir a pantalla de inicio** → **Instalar**).
+3. Abre la app desde el icono nuevo. También aparece en el cajón de aplicaciones, como cualquier otra.
 
-  ```bash
-  python servidor.py
-  ```
+Para tener la otra app, repite los pasos con su dirección. Tendrás dos iconos, cada uno con su app.
 
-  y abre `http://localhost:5173`. Para servir solo una de las dos: `python servidor.py --apps fitness` (o `--apps organizacion`).
+## Usarlas en el ordenador
 
-- **Sin servidor:** doble clic en `organizacion/index.html` o `fitness/index.html`. Funciona con los datos de ese navegador, sin sincronización ni Obsidian.
+Abre en Chrome o Edge la dirección de la app (MhVida o MhFitness, [arriba](#mhvida-y-mhfitness)). Para instalarla como programa, pulsa el icono de **instalar** que aparece a la derecha de la barra de direcciones (un monitor con una flecha). En Safari para Mac: **Archivo → Añadir al Dock**.
 
-## App instalada en el iPhone (funciona sin el PC)
+Recuerda que el ordenador guarda sus propios datos, separados de los del móvil.
 
-La app queda guardada en el iPhone: se abre con el PC apagado, deja apuntar cosas y se pone al día cuando vuelve a ver el PC en la wifi de casa. No interviene ningún servicio de internet.
+## Primeros pasos
 
-Para eso el navegador exige `https`, así que con `--red` el servidor:
+1. **Bienvenida.** La primera vez la app te pide tu nombre (es opcional: solo sirve para saludarte). Pulsa **Empezar**.
+2. **Empieza vacía.** No trae datos de ejemplo: todo lo que veas lo has apuntado tú.
+3. **Navegación.** Las secciones están en la barra de abajo (en el móvil) o en el lateral (en el ordenador). El botón principal de cada pantalla, arriba, sirve para añadir.
+4. **Ajustes** (el botón de arriba): tu nombre, la zona horaria, la copia de seguridad y el botón para borrar todos tus datos.
 
-- crea una **autoridad de certificados propia**, limitada a direcciones de red local, y con ella firma el certificado de la app (`certificados.py`, con OpenSSL, que viene con Git);
-- sirve la app al móvil por `https` en el puerto 5443, con una **clave de acceso**;
-- ofrece la parte pública del certificado en el puerto 5175, para instalarla en el iPhone una vez;
-- deja el `http` del puerto 5173 solo para este PC.
+### Cuentas: usuario y contraseña (opcional)
 
-Qué es cada cosa, qué puede y qué no puede hacer el certificado, y el paso a paso: [GUIA-IPHONE.md](GUIA-IPHONE.md).
+Al abrir la app por primera vez puedes **iniciar sesión**, **crear una cuenta**, **importar** una que ya tengas o **seguir sin cuenta** (como siempre).
 
-## Sincronización entre dispositivos
+- **Para qué sirven:** para que cada persona de la casa tenga lo suyo en el mismo móvil, o para separar partes de tu vida (por ejemplo `unai` y `unai.trabajo`). Una cuenta no ve los datos de otra.
+- **Tus datos van cifrados con tu contraseña.** La contraseña no se guarda en ningún sitio. **Si la olvidas, no se pueden recuperar**: nadie (ni quien hizo la app) tiene forma de abrirlos.
+- **Las dos apps comparten la cuenta:** si inicias sesión en MhVida, MhFitness ya está en la misma cuenta.
+- **Si ya usabas la app sin cuenta**, al crear la cuenta marca «Llevar a la cuenta lo que ya tengo apuntado».
+- **Pasar la cuenta a otro dispositivo:** Ajustes → **Exportar cuenta** descarga un archivo cifrado con las dos apps. En el otro dispositivo, en la pantalla de inicio de sesión elige **Importar**, el archivo y tu contraseña. Con [tu propio PC](#avanzado-sincronizar-con-tu-propio-pc) no hace falta: inicias sesión y la cuenta se sincroniza sola.
+- En Ajustes también puedes **cerrar sesión** (para cambiar de cuenta) o **quitar la cuenta de este dispositivo**.
 
-- Los datos se guardan en este PC, un archivo por app: `datos/organizacion.json` y `datos/fitness.json` (cada uno con una copia del guardado anterior, `*.anterior.json`). Cada app solo lee y escribe el suyo (`/organizacion/api/datos` y `/fitness/api/datos`); la dirección de antes, `/api/datos`, responde «ya no existe» (410) para que una app vieja que siga abierta en un móvil no escriba nada.
-- Las dos apps comparten el almacenamiento del navegador (mismo servidor = mismo origen), así que cada una usa sus propias claves (`mvo:organizacion:estado`, `mvo:fitness:estado`…) y su propia caché sin conexión.
-- Cada navegador conserva además una copia para abrir al instante y funcionar sin conexión.
-- Con el PC a la vista, lo que cambias en un dispositivo aparece en los demás en unos 3 segundos, sin recargar.
-- Si dos dispositivos cambian cosas a la vez, o uno estuvo sin conexión, los cambios se fusionan elemento a elemento: no se pierde lo que añadió, cambió o borró cada uno. Si los dos tocan **el mismo** elemento, gana el último en sincronizar.
-- **Primer arranque:** el primer navegador que se conecta sube sus datos y pasan a ser los del PC. Los dispositivos que lleguen después adoptan esos datos y descartan los que tuvieran.
-- **Clave de acceso:** cualquier dispositivo que no sea este PC la necesita para leer o cambiar algo. Es la misma para las dos apps y se guarda en `datos/clave.txt`.
-- En **Ajustes** se ve el estado de la sincronización y, si hace falta, se escribe la clave.
+## Cómo usar MhVida
 
-## Viajes
+### Inicio
 
-Se entra con el botón **Viajes** al final de Finanzas. Puede haber varios viajes; cada uno tiene:
+Es el resumen de tu día.
 
-- **Presupuesto** total y, si quieres, un límite por concepto.
-- **Cuatro conceptos**, cada uno con su color: alojamiento, transportes, comida y compras. Cada gasto indica para qué fue («crema de sol») y sale bajo su concepto.
-- **Gráfico global:** una barra repartida por conceptos frente al presupuesto, con el importe y el porcentaje de cada uno.
-- **Personas y cuentas.** Cada gasto lo pagó alguien o fue «a medias»:
-  - *Pagó X*: X lo adelantó para todos; cuenta como gasto del grupo.
-  - *A medias*: cada uno pagó ya su parte; no genera deudas.
+- **Hoy**: lo que toca hoy de un vistazo: eventos con hora, tareas urgentes, recordatorios pendientes y avisos de hoy y mañana.
+- **Añadir rápido**: justo bajo el saludo, cuatro botones para apuntar una **tarea**, un **evento**, un **gasto** o una **nota** sin salir del Inicio.
+- **Agenda de hoy**: tus eventos y tus **recordatorios diarios** ordenados por hora, con una barra de progreso que avanza al marcar cada uno.
+- **Tareas**: con prioridad, fecha y área (personal, trabajo, hogar, dinero…). Una tarea se marca como hecha con su casilla.
+- **Avisos**: lo que vence en los próximos 7 días (tareas, pagos fijos, documentos).
 
-  - **Quién comparte cada gasto:** por defecto, todo el grupo. Desmarca a quien no participó (por ejemplo, la cena que no compartió Marta) y el gasto se reparte solo entre los marcados.
-  - **Cómo se reparte:** a partes iguales; por partes (2 partes = el doble que 1); o con importes distintos, que deben sumar el importe del gasto. Si no cuadran, la app avisa y no guarda.
-  - **Otra moneda:** un gasto puede ser en dólares, libras, pesos mexicanos o yenes. Escribes el importe en esa moneda y cuántas unidades equivalen a 1 €; la app lo pasa a euros. El cambio es el que pones tú: la app no consulta tipos de cambio.
-  - **Nota** de hasta 300 caracteres en cada gasto.
-  - **Cómo sale su cuenta:** en cada persona, «Cómo sale su cuenta» enumera qué gastos ha pagado, qué le toca de cada uno y los pagos que ha hecho o recibido.
+### Recordatorios diarios
 
-  La app dice quién ha pagado más, cuánto debe o le deben a cada uno y los pagos mínimos para quedar en paz. Con **Ver deudas directas** se ven las deudas tal como salen de los gastos, sin juntarlas. Cuando alguien paga, pulsa **Marcar pagado** (total) u **Otro importe** (parcial): el pago pasa a «Pagos hechos», las cuentas se recalculan y se puede deshacer. No se puede quitar del viaje a alguien con gastos compartidos, pagados o con pagos registrados; antes hay que cambiar esos gastos o pagos.
-  - **Ver los gastos:** filtrar por quien pagó y ordenar por fecha o importe.
-  - **Copiar resumen:** el texto de las cuentas, listo para pegar en el grupo.
-  - **Descargar gastos (CSV):** un archivo con todos los gastos y pagos, con separador «;» y decimales con coma, para abrir en Excel o guardar.
-  - **Archivar:** un viaje terminado sale de la lista principal y se puede restaurar desde su pastilla.
-  - Lo que no hace: no tiene cuentas de usuario, invitaciones ni anuncios. Quien viaja no necesita instalar nada: la cuenta la lleva la persona que tiene la app.
+Para lo que haces todos los días a la misma hora: medicación, vitaminas, regar las plantas…
 
-## Entreno: sesión de fuerza
+- Créalos con **+ Recordatorio diario** (nombre, detalle y hora). Se editan con el lápiz y se borran con la papelera.
+- Cada día empiezan sin marcar. Pulsa el tick cuando lo hagas. Puedes mirar ayer o mañana con las flechas.
+- Si pasa la hora y no está marcado, sale como **Atrasado** en rojo.
+- **Avisos en el móvil:** pulsa «Activar avisos en este dispositivo». La app te avisa si pasan 15 minutos sin marcarlo. Limitación: el aviso solo llega si la app está abierta o se ha usado hace poco (en iPhone necesita iOS 16.4 o más y la app instalada en la pantalla de inicio).
 
-En **Gimnasio**, el botón **Sesión** de «Entrenos recientes» abre una sesión de fuerza. Sirve para apuntar en el gimnasio sin pensar:
+### Finanzas
 
-- **Ejercicios y series:** cada ejercicio tiene sus series con peso (kg) y repeticiones. Se marca cada serie al hacerla. «Añadir serie» copia la anterior.
-- **La última vez:** al añadir un ejercicio que ya hiciste, se copian sus series de la última sesión y debajo se lee lo que hiciste. Solo ajustas lo que cambie.
-- **Reordenar:** cada ejercicio tiene flechas ▲ ▼ para subirlo o bajarlo (si una máquina está ocupada, pasas al siguiente y dejas ese para luego). El orden se guarda y «Guardar como rutina» lo conserva.
-- **Descanso:** al marcar una serie arranca un temporizador (por defecto 1:30; se cambia de 15 en 15 segundos o se salta). Vibra al acabar, si el móvil lo permite.
-- **Resumen:** ejercicios, series hechas y volumen (peso × repeticiones, solo de las series hechas).
-- **Terminar sesión:** guarda la duración real y la deja en «Entrenos recientes». Una sesión sin ejercicios se descarta y no cuenta como entreno.
-- **Copiar la última sesión** y **rutinas:** «Guardar como rutina» deja la sesión como plantilla; «Empezar» en Rutinas arranca otra igual.
-- **Progreso por ejercicio:** en Gimnasio, una gráfica con el mejor peso de cada sesión y la mejora desde la primera.
-- Los entrenos de antes siguen igual: los de fuerza tienen un enlace «Series» para añadirles ejercicios.
-
-## Recordatorios diarios (agenda de hoy)
-
-La tarjeta **Agenda de hoy** del Inicio junta, por hora, los eventos y los **recordatorios diarios**, con una **barra de progreso** que sube cada vez que marcas un tick (de las dos cosas). La app empieza sin ninguno: se añaden con «+ Recordatorio diario» (por ejemplo, la medicación de la mañana); se editan y se borran con el lápiz y la papelera, y se añaden con «+ Recordatorio diario». Se repiten cada día y el tick es de cada día (puedes mirar ayer o mañana; mañana no se puede marcar). Los que pasan de hora sin marcar salen como **Atrasado** en rojo, también en «Por hacer» del bloque Hoy.
-
-- **Solo avisa de lo que falta:** un recordatorio con el tick puesto nunca genera aviso, y si lo marcas después (aquí o en otro dispositivo) el aviso que estuviera a la vista se quita.
-- **Avisos al móvil:** «Activar avisos en este dispositivo» pide el permiso. Con él, si pasan 15 minutos de la hora y no está marcado, la app avisa (repite cada 30 minutos, hasta 3 veces al día). **Límite:** el aviso solo sale mientras la app está abierta o se ha usado hace poco; un navegador no puede despertarse solo sin un servidor que le envíe el aviso. En el iPhone hace falta instalar la app en la pantalla de inicio (iOS 16.4 o más).
-- Datos: colecciones `recordatorios` y `recordatoriosHechos` (un registro por recordatorio y día). Código: `organizacion/js/recordatorios.js`.
-
-## Entrenador personal (IA)
-
-En MhFitness, un botón redondo arriba a la derecha (en Gimnasio, Entreno y Ejercicios) abre una conversación con un entrenador personal de gimnasio y deporte. Sirve para: alternativas cuando una máquina está ocupada, entrenamientos enfocados en algo, dudas de técnica y qué toca hoy. Está instruido para **no inventarse nada**: si no sabe algo o la evidencia no es clara, lo dice; con dolor o lesiones solo da información general y remite a un médico o fisioterapeuta. Ve tus entrenamientos guardados, tu sesión en curso y tus últimos entrenos (nada más de la app).
-
-- **Clave (gratis con Gemini):** entra en aistudio.google.com/apikey con tu cuenta de Google, crea una clave de API (empieza por `AIza`) y pégala en el campo «Clave de la IA» del chat, una vez en cada dispositivo (el botón de la llave, en la cabecera del chat, sirve para ponerla o cambiarla en cualquier momento; sin clave, el chat enseña directamente el formulario). No hace falta tarjeta; el plan de estudiante de Google no influye (la cuota de la API es aparte y gratuita, con límite de peticiones). Al guardarla se comprueba y se elige el modelo «flash-lite» más reciente disponible (contesta rápido; si está saturado o tarda más de 25 s, prueba con otro). También vale una clave de Anthropic (`sk-ant-…`, de pago por uso). La clave se guarda solo en ese dispositivo (no en los datos que se sincronizan ni en la bóveda) y el móvil habla **directamente con el proveedor**: funciona en el gimnasio, con datos móviles y sin el PC. El servidor ya no hace de intermediario (se quitó `/api/entrenador` y `datos/anthropic.txt`): así cualquiera que se descargue la app pone su propia clave gratis y no depende de un PC.
-- Las preguntas y tus datos de entrenamiento se envían al proveedor (Google o Anthropic) para generar la respuesta. La conversación se guarda solo en el dispositivo (papelera para borrarla). Hace falta internet, nada más (la app ya queda guardada en el móvil).
-- Código: `fitness/js/entrenador.js` (botón, chat e historial de conversaciones).
-
-## Biblioteca de ejercicios
-
-En **Gimnasio** → «Biblioteca de ejercicios» (y desde el botón «Ejercicio» de la sesión) hay **111 ejercicios** con los nombres de Symmetry, buscador y filtros por músculo y por material. Cada ficha enseña **dos dibujos (posición inicial y final)**, los músculos que trabaja, tres pasos y un consejo, y permite añadirlo a la sesión (con las series de la última vez). Desde una sesión, la miniatura de cada ejercicio abre su ficha. «Propio» crea un ejercicio que no está.
-
-- **Los dibujos son originales**, generados por código (`fitness/js/figuras.js`: un maniquí articulado con material y músculo resaltado; ~50 patrones de movimiento). El catálogo y los textos están en `fitness/js/ejercicios.js`. No se ha descargado ninguna imagen externa.
-- **Imágenes tuyas:** `python herramientas/poner_imagen_ejercicio.py "Press De Banca Plano (Barra)" foto1.jpg foto2.gif` las copia a `fitness/imagenes/ejercicios/` y, cuando un ejercicio las tiene, la ficha las muestra en lugar del dibujo (`--reemplazar`, `--listar`).
-
-## Alimentación: macros, repetir ayer y habituales
-
-En **Comida**, la tarjeta «Comidas de hoy» lleva el seguimiento de macros:
-
-- **Macros por comida:** al apuntar una comida se pueden poner proteínas, hidratos y grasas (gramos). Son opcionales. Si los pones y dejas las calorías vacías, se calculan: 4 por gramo de proteína o de hidratos y 9 por gramo de grasa. Sin calorías ni macros no se guarda.
-- **Macros del día:** tres barras (proteínas, hidratos y grasas) con lo apuntado frente al objetivo. Sin objetivo propio se reparten tus calorías: 25 % proteínas, 50 % hidratos, 25 % grasas. En **Objetivos** se pueden poner los gramos que quieras; el campo vacío usa el reparto.
-- **Ayer:** el botón «Ayer» copia a hoy las comidas de ayer, solo en los momentos del día (desayuno, comida…) que hoy aún no tienen nada.
-- **Habituales:** las comidas que apuntaste al menos dos veces en los últimos 60 días y hoy todavía no están salen como botones; uno pulsado la apunta hoy con sus calorías y macros.
-- Las comidas de antes siguen igual: sin macros no cuentan en las barras.
-- **Recetas:** el botón «Recetas» de Comida lleva a su pantalla (`#/recetas`): recetas guardadas con kcal y macros por ración, momento del día, ingredientes, preparación y el enlace al vídeo de origen; buscador por nombre o ingrediente cuando hay más de tres. «Apuntar hoy» la añade a «Comidas de hoy». Se crean con «Receta» o en lote con `python herramientas/anadir_recetas.py recetas.json` (formato en el propio script; guarda en MhFitness y hace copia de `datos/fitness.json`). Ya no se crea un documento «Receta: …» en MhVida.
-
-## Gasto rápido
-
-Apuntar un gasto en **Finanzas** (o desde el Inicio con «Gasto») cuesta dos toques o menos:
-
-- **El importe va primero** y recibe el foco al abrir el formulario, así que sale el teclado numérico en el móvil. El concepto es opcional: vacío, se apunta con el nombre de la categoría.
-- **Categoría sugerida:** el formulario empieza con la categoría del último gasto y, al escribir un concepto que ya usaste, pone la suya. Si ya la elegiste tú, no la cambia. Si el concepto es idéntico a uno anterior y el importe está vacío, también pone el último importe.
-- **Habituales:** los gastos que se repiten (dos veces o más en los últimos 60 días) salen como botones sobre la lista. Uno pulsado se apunta hoy con su importe y su categoría.
-- **Último:** el botón «Último» repite hoy el último gasto apuntado; cada fila tiene además un botón para repetirla hoy.
-- Si estabas mirando otro mes, al repetir un gasto vuelves al mes actual para verlo.
-
-## Entrenamientos guardados, semana y constancia
-
-- **Entrenamientos guardados** (en Gimnasio, antes «Rutinas»): cada uno lleva nombre, **día fijo de la semana** (o ninguno), sus ejercicios con series y repeticiones, y una nota. Se crean con «Nuevo», o desde una sesión con «Guardar como rutina», y se editan con el lápiz. Los ejercicios se escriben uno por línea: `Press banca | 3x8`; si no sabes las repeticiones, `Press banca | 3x`. «Empezar» arranca una sesión con sus ejercicios.
-- **Programación semanal:** si algún entrenamiento tiene día, el plan de la semana sale de ellos («lunes de empuje» los lunes) y el objetivo semanal pasa a ser el número de días programados. Sin ninguno con día, el plan se reparte solo según tu objetivo. En el **Hoy** de MhFitness, el bloque dice qué toca (por ejemplo «Hoy toca empuje») y su botón **Empezar** abre la sesión.
-- **Constancia** (en Gimnasio, estilo BasicFit): los días que has entrenado **esta semana** (frente al objetivo) y **en el mes**, un calendario del mes con los días marcados (se puede mirar meses anteriores), las **semanas seguidas** cumpliendo el objetivo y barras con los días de cada una de las últimas 8 semanas. Cuenta los días con algún entreno apuntado, sea de fuerza, cardio o deporte.
-
-## Calendario (Notion Calendar)
-
-El apartado **Calendario** del Inicio muestra los próximos 14 días en una tira horizontal, un día detrás de otro. Las clases (el calendario que indiques como de clases, ver abajo) se agrupan en una sola tarjeta por día; al pulsarla se despliegan debajo con su horario, tipo, aula y número de sesión.
-
-- **No es una conexión en vivo.** La app no puede entrar sola en Notion Calendar: los eventos los lee Claude con su conexión y se guardan en `datos/calendario.json`. El apartado indica cuándo se actualizó por última vez.
-- **Para actualizarlo:** pídele a Claude que lea el calendario; después se convierte con
-
-  ```bash
-  python herramientas/convertir_calendario.py <archivo con el resultado de la lectura>
-  ```
-
-- No se muestran los calendarios de festivos. El resto de calendarios se distinguen por color.
-- Los eventos que añades en la app (formulario «Evento») salen también aquí, como «Mi agenda», mientras no estén marcados como hechos. Las tareas, notas y gastos no.
-- El móvil recibe el calendario del PC y guarda la última copia para verla sin conexión.
-- Qué calendario es de clases: `--clases "Nombre"` al convertir, o `privado/calendario.json` con `{"clases": "Nombre"}`.
-- `calendario.js` está en `comun/` porque también lo pueden usar las extensiones privadas de MhFitness.
-
-## Conexión con Obsidian
-
-- **Leer:** Documentos busca también en las notas `.md` de la bóveda. Cada resultado abre la nota en Obsidian. Se excluyen `.obsidian/`, `.trash/`, `templates/` y el `CLAUDE.md` de la raíz.
-- **Copia automática:** todo documento o nota que guardes en la app se copia solo a la carpeta `inbox/` de la bóveda, con la etiqueta `#inbox`, sus propiedades (`fecha`, `tipo`, `vence`) y un enlace a `[[mi-vida-organizada]]`. No hace falta que sea al momento: si lo guardas en el móvil fuera de casa, se copia la próxima vez que abras la app con el PC a la vista. Cada documento indica «En Obsidian» o «Pendiente de copiar a Obsidian».
-- **Sin duplicados:** el servidor recuerda qué documento corresponde a qué nota (`datos/exportados.json`), así que aunque lo intenten dos dispositivos se crea una sola nota. En la lista de Documentos, la copia no se muestra aparte.
-- **La app nunca modifica ni borra notas existentes.** Solo crea archivos nuevos. Por eso, si editas un documento después de copiado, la nota de Obsidian conserva la versión original; y si lo borras en la app, la nota se queda en la bóveda.
-- **Vencimientos:** una nota de la bóveda con la propiedad `vence: AAAA-MM-DD` aparece en los avisos del Inicio.
-- Los documentos de ejemplo no se copian a la bóveda.
-
-## Estructura
-
-```
-mi-vida-organizada/
-├── servidor.py             Servidor local: sirve las dos apps, guarda sus datos y conecta Obsidian
-├── sw.js                   Solo retira la app única de antes de los móviles que la tenían instalada
-├── iniciar.bat             Arranca el servidor para PC y móvil y abre la página de las dos apps
-├── certificados.py         Crea y renueva los certificados propios para el https de casa
-├── GUIA-IPHONE.md          Instalar las apps en el iPhone, paso a paso
-├── datos/                  Tus datos, la clave de acceso y los certificados (se crea sola; no la borres ni la compartas)
-├── privado/                Tus extensiones y herramientas personales (no se publica; ver «Extensiones privadas»)
-├── herramientas/           separar_estado.py (una vez, al separar), anadir_recetas.py, preparar_web.py,
-│                           poner_imagen_ejercicio.py y convertir_calendario.py
-├── comun/                  Lo que usan las dos apps (ninguna app depende de la otra, solo de comun/)
-│   ├── css/estilos.css     Tokens de color (siempre oscuro; el acento cambia con .app-vida / .app-fitness), diseño y movimiento
-│   └── js/
-│       ├── nucleo.js       El arranque común: rutas, acciones, diálogos, ajustes, copias y sincronización (Nucleo.arrancar)
-│       ├── utilidades.js   Fechas con zona horaria, formato, texto, detección de fechas
-│       ├── servidor.js     Llamadas al servidor local y clave de acceso
-│       ├── sincro.js       Sincronización y fusión de cambios entre dispositivos
-│       ├── calendario.js   Eventos de Notion Calendar: carga, copia local y agrupación por días
-│       └── ui.js           Piezas compartidas: iconos, cabecera, anillos, barras, campos, navegación
-├── organizacion/           MhVida
-│   ├── index.html, manifest.webmanifest, sw.js, iconos/
-│   └── js/
-│       ├── app.js          Su configuración: rutas, navegación, ganchos (Obsidian, avisos)
-│       ├── datos.js        Su almacén, datos de ejemplo, migración, fuentes simuladas
-│       ├── boveda.js       Lectura y creación de notas de Obsidian a través del servidor
-│       ├── recordatorios.js
-│       └── modulos/        panel.js (Inicio), finanzas.js, viajes.js, documentos.js
-├── fitness/                MhFitness
-│   ├── index.html, manifest.webmanifest, sw.js, iconos/, imagenes/ejercicios/
-│   └── js/
-│       ├── app.js          Su configuración: rutas, navegación, ganchos
-│       ├── datos.js        Su almacén y datos de ejemplo
-│       ├── entrenador.js   Botón redondo y chat del entrenador personal (IA)
-│       ├── figuras.js      Motor de dibujos de ejercicios (maniquí articulado en SVG)
-│       ├── ejercicios.js   Catálogo de 111 ejercicios y la pantalla Biblioteca
-│       └── modulos/        hoy.js, salud.js (Gimnasio y Comida), entreno.js, recetas.js
-└── pruebas/
-    ├── pruebas.playwright.js   Pruebas de extremo a extremo de las dos apps
-    └── boveda-de-prueba/       Bóveda ficticia para las pruebas
-```
-
-Es JavaScript sin frameworks ni módulos ES porque los módulos no cargan desde `file://`.
-
-## Cómo está montado
-
-- Cada pantalla se registra en `Modulos[ruta] = { pintar(ctx) }` y devuelve HTML.
-- Cada app es una configuración: su `js/app.js` llama a `Nucleo.arrancar({ rutas, navegacion, … })` con sus rutas, su navegación y unos «ganchos» (funciones que el núcleo llama en momentos concretos: al arrancar, al conectar, al pulsar una acción que no conoce…). Es **inversión de control**: el núcleo común no sabe nada de tareas ni de entrenos; es cada app la que se le enchufa.
-- Cada formulario se registra en `Formularios[tipo] = { nombre, coleccion, campos(d, ctx), guardar(d, existente, ctx) }`. El núcleo abre el diálogo, valida, guarda y repinta; el módulo solo describe campos y qué hacer al guardar.
-- Los botones declaran lo que hacen con `data-accion` (`anadir`, `editar`, `borrar`, `alternar`…) y el núcleo los atiende todos desde un único punto (las acciones propias de una pantalla las resuelve su módulo).
-- Para una pantalla nueva: un archivo en `<app>/js/modulos/`, su `<script>` en `<app>/index.html`, su entrada en la lista de `<app>/sw.js` (la versión de la caché no se sube a mano: `servidor.py` la calcula con una huella de esos archivos) y su ruta en `rutas` y, si debe salir en la barra, en `navegacion` (los dos en `<app>/js/app.js`). Una pantalla sin entrada en `NAV` queda «escondida», como Viajes.
-- Un formulario que edita algo anidado (un gasto dentro de un viaje) declara `buscar(id, ctx)` en lugar de `coleccion`.
-- `Almacen` (`<app>/js/datos.js`) es la copia local de cada navegador; `comun/js/sincro.js` la mantiene igual que el archivo del PC. Al cargar, cada app descarta los apartados que no son suyos (así una copia de antes de separar no mete datos de una en la otra).
-
-## Decisiones que conviene conocer
-
-- **«Hoy» depende de la zona horaria de Ajustes**, no de la del navegador.
-- **Avisos del Inicio**: mezclan los creados a mano con los que salen solos de los pagos fijos (Finanzas) y de los documentos con fecha (Documentos). Los automáticos se cambian en su sección.
-- **Fuentes conectadas**: son simuladas y se cambian en **Ajustes** (el engranaje de la cabecera), no en el Inicio. Desconectar una oculta sus datos de ejemplo; lo añadido a mano siempre se ve.
-- **El bloque «Hoy» del Inicio de MhVida** junta, sin repetir, los eventos de hoy de la agenda y de Notion Calendar; las tareas vencidas, de hoy o de prioridad alta (se completan desde ahí) y los avisos de hoy y mañana. La frase de resumen es una plantilla, no IA.
-- **Tus secciones** enseña, por cada sección, un dato calculado: lo que queda del presupuesto del mes, la próxima deuda del viaje abierto y el próximo vencimiento de Documentos (en MhFitness: los entrenos de la semana y las kcal de hoy).
-- **El «asesor» de Finanzas y el plan del Gimnasio son plantillas**, no IA: frases y repartos calculados con tus datos.
-- **Ver un documento entero:** pulsa su título en la lista. Se abre el texto completo, con saltos de línea y los enlaces pulsables (en el móvil también). «Editar» desde esa misma ventana.
-- **La búsqueda de Documentos es por palabras**: ignora tildes, plurales y palabras vacías. Si la consulta pregunta por una fecha («cuándo vence…»), destaca el vencimiento del mejor resultado.
-- **La fecha de vencimiento se detecta al guardar** si no la indicas: busca fechas tipo `14/03/2027` o «14 de marzo de 2027» cerca de palabras como «vence», «caduca» o «válido hasta».
-- **Los datos de la versión anterior se actualizan solos** al abrir: las notas rápidas pasan a Documentos y los gastos sin categoría a «Otros».
-
-## Pruebas
-
-`pruebas/pruebas.playwright.js` recorre las secciones de las dos apps, la separación (página de inicio, datos aparte, API vieja cerrada), las recetas, la conexión con Obsidian, la copia de seguridad, la sincronización entre dos dispositivos, la actualización de datos antiguos, el calendario, la app instalada abriéndose sin el PC, el móvil a 375 px y el teclado (49 pruebas, incluidas las de viajes, el bloque Hoy, la sesión de fuerza, los macros, el gasto rápido y los entrenamientos guardados). Van contra el puerto 5174 con una bóveda y unos datos ficticios, para no tocar nunca los reales:
-
-```bash
-python servidor.py --puerto 5174 --pruebas --boveda pruebas/boveda-de-prueba --datos pruebas/datos-de-prueba
-```
-
-Cada prueba deja la bóveda de prueba como la encontró: al acabar, borra las notas que haya creado en `pruebas/boveda-de-prueba/inbox/` (con `DELETE /organizacion/api/boveda/notas`, que solo existe con `--pruebas` y solo actúa si la bóveda está dentro de la carpeta de la app). Además, el servidor de pruebas vacía ese `inbox/` al arrancar, por si una ejecución anterior se cortó a medias.
-
-El archivo es una función `async (page) => …` para el servidor MCP de Playwright; en un script propio de Playwright se usa igual pasándole la página.
-
-## Pendiente
-
-- **Calendario en vivo**: ahora es una foto que hay que pedir a Claude que actualice; se podría programar una actualización automática.
-- **Conexión real** con correo y gestor de tareas: hoy `Fuentes[...].obtener()` devuelve datos de ejemplo (la «Agenda» del Inicio también).
-- **Archivos adjuntos y PDF** en Documentos: ahora solo se guarda texto pegado. Hará falta IndexedDB (o un servidor) y un lector de PDF.
-- **Búsqueda con IA** en lenguaje natural de verdad: la actual es local y por palabras, también sobre las notas de Obsidian.
-- **Sincronizar fuera de casa**: por decisión de privacidad, el móvil solo sincroniza en la wifi de casa.
-- **Avisos fuera de la app** (notificaciones o correo matutino): el resumen solo se ve al abrirla.
-- **Comida**: base de alimentos con calorías y macros por ración; hoy cada comida se apunta a mano (con los macros opcionales). Los entrenos de fuerza ya llevan ejercicios, series y rutinas.
-- **Finanzas**: categorías personalizadas, ingresos y conexión con el banco. El gasto ya se apunta en dos toques (importe primero, categoría sugerida y habituales).
+- **Gastos del mes** frente a tu **presupuesto** por categoría (vivienda, comida, transporte, ocio, salud, otros). Los presupuestos se cambian desde la propia sección.
+- **Apuntar un gasto es rápido:** el importe va primero y el concepto es opcional. La app te sugiere la categoría según lo que escribas.
+- **Habituales:** los gastos que repites salen como botones; uno pulsado se apunta hoy con su importe. **Último** repite el último gasto.
+- **Metas de ahorro** y **pagos fijos** (alquiler, suscripciones…), que avisan antes de vencer.
 
+### Viajes
+
+Se entra con el botón **Viajes**, al final de Finanzas. Sirve para llevar el presupuesto de un viaje y las cuentas con quien viajas.
+
+1. Crea el viaje con su presupuesto y añade a las personas.
+2. Apunta cada gasto con su concepto (alojamiento, transporte, comida o compras), quién lo pagó y entre quién se reparte (a partes iguales, por partes o con importes distintos). Admite otras monedas: tú pones el cambio.
+3. La app calcula **quién debe a quién** y los pagos mínimos para quedar en paz. Cuando alguien paga, pulsa **Marcar pagado**.
+4. **Copiar resumen** deja las cuentas listas para pegar en el grupo, y **Descargar gastos (CSV)** las abre en Excel.
+
+Los demás viajeros no necesitan instalar nada.
+
+### Documentos
+
+Un archivo de textos (contratos, garantías, notas largas…) con buscador. Si escribes una fecha de vencimiento, aparece en los avisos del Inicio cuando se acerca.
+
+## Cómo usar MhFitness
+
+### Hoy
+
+Qué entreno toca hoy (con **Empezar** para abrir la sesión directamente), las calorías que llevas y un resumen del gimnasio y la comida.
+
+### Gimnasio
+
+- **Entrenamientos guardados:** tus rutinas. Cada una con nombre, **día fijo de la semana** (opcional), ejercicios y series. Escribe un ejercicio por línea, por ejemplo `Press banca | 3x8`. **Empezar** abre una sesión con esos ejercicios.
+- **Plan de la semana:** sale de los entrenamientos que tienen día. Si ninguno lo tiene, se reparte según tu objetivo de días por semana.
+- **Constancia:** los días entrenados esta semana y este mes, un calendario con los días marcados y cuántas semanas seguidas llevas cumpliendo el objetivo.
+- **Progreso por ejercicio:** una gráfica con tu mejor peso en cada sesión.
+
+### Sesión de entreno (en el gimnasio)
+
+1. Pulsa **Sesión** (o **Empezar** en una rutina).
+2. Añade ejercicios con **Ejercicio**. Si ya lo hiciste antes, se copian las series de la última vez y solo ajustas lo que cambie.
+3. Apunta **peso y repeticiones** de cada serie y márcala al hacerla. Al marcarla arranca el **temporizador de descanso** (1:30 por defecto; se puede cambiar o saltar).
+4. Con las flechas ▲ ▼ cambias el orden si una máquina está ocupada.
+5. **Terminar sesión** la guarda. **Guardar como rutina** la convierte en un entrenamiento guardado.
+
+### Biblioteca de ejercicios
+
+111 ejercicios con buscador y filtros por músculo y material. Cada ficha tiene dibujos de la posición inicial y final, los músculos que trabaja, los pasos y un consejo. Si falta alguno, **Propio** lo crea.
+
+### Comida
+
+- **Objetivos:** calorías del día, macros (proteínas, hidratos y grasas) y peso.
+- **Comidas de hoy:** apunta cada comida con sus calorías y, si quieres, sus macros. Si solo pones macros, las calorías se calculan solas.
+- **Ayer** copia las comidas de ayer, y las **habituales** (las que repites) salen como botones.
+- **Peso:** apúntalo de vez en cuando y verás su evolución.
+
+### Recetas
+
+Desde el botón **Recetas** de Comida. Guarda tus recetas con ingredientes, preparación, calorías y macros por ración y el enlace al vídeo de donde la sacaste. **Apuntar hoy** la pasa a las comidas del día.
+
+### Entrenador personal con IA (opcional)
+
+El botón redondo de arriba a la derecha, en Gimnasio, abre un chat con un entrenador que conoce tus rutinas y tus últimos entrenos. Sirve para pedir alternativas a una máquina ocupada, dudas de técnica o ideas de entreno. Si no sabe algo, lo dice; con dolor o lesiones te remite a un profesional.
+
+Necesita una **clave gratuita de Google Gemini**:
+
+1. Entra en **https://aistudio.google.com/apikey** con tu cuenta de Google.
+2. Pulsa **Create API key** y copia la clave (empieza por `AIza`). No hace falta tarjeta.
+3. En el chat del entrenador, pega la clave con el botón de la llave.
+
+La clave se guarda **solo en tu dispositivo** y el móvil habla directamente con Google. Ten en cuenta que tus preguntas y tus datos de entrenamiento se envían a Google para generar la respuesta. El resto de la app no usa internet.
+
+## Copias de seguridad y cambiar de móvil
+
+Como tus datos viven solo en tu dispositivo, **si borras la app o los datos del navegador, se pierden**. Haz copias de vez en cuando:
+
+- **Guardar:** Ajustes (el botón de arriba) → **Descargar copia**. Se descarga un archivo `.json` con todo lo de esa app. Guárdalo donde quieras (tu nube, tu correo, el ordenador).
+- **Recuperar o pasar a otro móvil:** instala la app en el móvil nuevo, pulsa **Ya tengo una copia** en la bienvenida (o ve a Ajustes) → **Restaurar copia** y elige el archivo.
+
+Cada app tiene su propia copia: si usas las dos, descarga una de cada. Con una cuenta, **Exportar cuenta** guarda las dos apps a la vez y cifradas (ver [Cuentas](#cuentas-usuario-y-contraseña-opcional)).
+
+## Preguntas frecuentes
+
+**¿Es gratis?** Sí, del todo. No hay versión de pago, ni anuncios, ni rastreo.
+
+**¿Alguien puede ver mis datos?** No. No salen de tu dispositivo (salvo lo que preguntes al entrenador con IA, que va a Google). Con una cuenta, además, van cifrados: quien coja tu móvil desbloqueado y no sepa la contraseña tampoco puede leerlos si has cerrado sesión.
+
+**He olvidado la contraseña de mi cuenta.** No hay forma de recuperarla: los datos están cifrados con ella. Por eso conviene apuntarla en un gestor de contraseñas.
+
+**¿Funciona sin internet?** Sí, una vez instalada. Solo el entrenador con IA necesita conexión.
+
+**He apuntado cosas en el móvil y no salen en el ordenador.** Es lo esperado: cada dispositivo guarda sus propios datos. Usa una copia de seguridad para pasarlos.
+
+**En iPhone, he instalado la app y está vacía, pero en Safari tenía datos.** En iPhone, Safari y la app instalada no comparten datos. Descarga una copia desde Safari y restáurala en la app instalada.
+
+**¿Cómo borro todo y empiezo de cero?** Ajustes → **Borrar todos mis datos**.
+
+**¿Por qué no está en la App Store o en Google Play?** Publicar en la App Store cuesta 99 € al año y no aporta nada que la versión web no haga ya. Por la misma razón no hay un `.zip` o `.html` para el móvil: iPhone y Android solo instalan una app web si llega por `https`.
+
+## Avanzado: sincronizar con tu propio PC
+
+Si quieres los **mismos datos en el ordenador y en varios móviles**, puedes ejecutar las apps en tu propio PC. Tus móviles se sincronizan con él cuando están en la wifi de casa, sin ningún servicio de internet de por medio. Esta versión añade además el calendario y la conexión con Obsidian.
+
+1. **Descarga el código:** botón verde **Code** → **Download ZIP**, y descomprímelo (o `git clone` del repositorio).
+2. **Instala Python 3** desde python.org (en Windows, marca «Add Python to PATH»).
+3. **Arranca:** en Windows, doble clic en `iniciar.bat`; en Mac o Linux, `python3 servidor.py --red`. La ventana muestra las direcciones y la clave para el móvil. Déjala abierta.
+4. **Móvil:** la primera vez hay que instalar el certificado de tu PC, que es lo que permite usar `https` en casa.
+   - **iPhone:** sigue [GUIA-IPHONE.md](GUIA-IPHONE.md).
+   - **Android:** abre en Chrome la dirección del certificado que muestra la ventana (puerto 5175) y descárgalo. Después ve a **Ajustes → Seguridad → Cifrado y credenciales → Instalar un certificado → Certificado de CA** y elige el archivo (el nombre del menú cambia según la marca; busca «certificado» en Ajustes). Android avisará de que «la red podría estar supervisada»: es normal con un certificado propio. Luego abre la dirección de la app, escribe la clave e instálala como en [Instalar en Android](#instalar-en-android).
+
+Con el PC, las **cuentas** se crean también en él: inicias sesión en cualquier móvil de casa con tu usuario y contraseña y tienes tus datos. El PC guarda los datos de cada cuenta cifrados y no puede leerlos.
+
+Los datos se guardan en la carpeta `datos/` del PC. Más detalles en [DESARROLLO.md](DESARROLLO.md).
+
+## Para desarrolladores
+
+HTML, CSS y JavaScript sin frameworks ni dependencias, más un servidor en Python con solo la biblioteca estándar. Arquitectura, decisiones, sincronización, pruebas y cómo se publica la web: [DESARROLLO.md](DESARROLLO.md).

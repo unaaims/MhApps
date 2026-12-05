@@ -4,8 +4,11 @@
 // Cada guardado lleva el número de versión del que partió. Si otro dispositivo guardó antes,
 // el servidor lo rechaza y aquí se fusionan los dos: lo que cambió este dispositivo desde la
 // última versión común se aplica sobre lo que hay en el servidor, elemento a elemento.
+//
+// Con cuenta (ver cuentas.js) es igual, pero en api/cuenta/datos y con el estado CIFRADO: el PC guarda y numera un
+// sobre que no puede abrir, y la fusión se hace aquí, que es donde está la clave. Una cuenta solo de este dispositivo
+// no sincroniza (no hay ruta).
 const Sincro = (() => {
-  const CLAVE = `mvo:${Datos.APP}:sincro`;   // cada app sincroniza sus propios datos con el PC
   const CADA_MS = 3000;
 
   let version = 0;        // última versión del servidor que conoce este dispositivo
@@ -17,24 +20,37 @@ const Sincro = (() => {
   let espera = null;
 
   // Lo que se muestra en Ajustes.
-  const info = { activa: false, conectada: false, sinClave: false, intentado: false, ultima: null };
+  // sinSesion: el PC no reconoce la sesión de la cuenta (se cerró en el PC o se borró la cuenta allí).
+  const info = { activa: false, conectada: false, sinClave: false, sinSesion: false, intentado: false, ultima: null };
+  let ruta = 'api/datos';
 
-  try {
-    const m = JSON.parse(localStorage.getItem(CLAVE) || 'null');
-    if (m) ({ version = 0, base = null, pendiente = false } = m);
-  } catch { /* se parte de cero */ }
-
-  function recordar() {
-    try { localStorage.setItem(CLAVE, JSON.stringify({ version, base, pendiente })); } catch { /* nada */ }
+  // Lo que recuerda entre visitas: sin cuenta en mvo:<app>:sincro; con cuenta, cifrado junto a sus datos.
+  function leerMemoria() {
+    try {
+      const m = JSON.parse(Cuentas.leer('sincro') || 'null');
+      if (m) ({ version = 0, base = null, pendiente = false } = m);
+    } catch { /* se parte de cero */ }
   }
 
-  function marcar(conectada, sinClave = false) {
+  function recordar() {
+    Cuentas.escribir('sincro', JSON.stringify({ version, base, pendiente }));
+  }
+
+  function marcar(conectada, sinClave = false, sinSesion = false) {
     const primera = !info.intentado;
     info.intentado = true;
-    if (!primera && info.conectada === conectada && info.sinClave === sinClave) return;
+    if (!primera && info.conectada === conectada && info.sinClave === sinClave && info.sinSesion === sinSesion) return;
     info.conectada = conectada;
     info.sinClave = sinClave;
+    info.sinSesion = sinSesion;
     ganchos.alCambiar();
+  }
+
+  // 401: falta la clave de acceso del PC. 403 en una ruta de cuenta: la sesión ya no vale.
+  function rechazo(r) {
+    if (r.status === 401) { marcar(false, true); return true; }
+    if (r.status === 403 && Cuentas.enCuenta) { marcar(false, false, true); return true; }
+    return false;
   }
 
   // Fusión a tres bandas. Listas de elementos con "id": se aplican altas, bajas y cambios locales.
@@ -63,8 +79,8 @@ const Sincro = (() => {
   }
 
   async function bajar() {
-    const r = await Servidor.pedir('api/datos');
-    if (r.status === 401) return marcar(false, true);
+    const r = await Servidor.pedir(ruta);
+    if (rechazo(r)) return;
     if (!r.ok) throw new Error(String(r.status));
     const d = await r.json();
     marcar(true);
@@ -72,7 +88,7 @@ const Sincro = (() => {
       version = d.version; base = null; pendiente = true;
       return subir();
     }
-    const remoto = Datos.normalizar(d.estado);
+    const remoto = Datos.normalizar(await Cuentas.abrirSobre(d.estado));
     const hayCambiosLocales = pendiente && base;
     const nuevo = hayCambiosLocales ? fusionar(JSON.parse(base), ganchos.obtener(), remoto) : remoto;
     version = d.version;
@@ -87,8 +103,8 @@ const Sincro = (() => {
   async function subir() {
     const local = ganchos.obtener();
     const marca = cambios;
-    const r = await Servidor.pedir('api/datos', { method: 'PUT', body: JSON.stringify({ base: version, estado: local }) });
-    if (r.status === 401) return marcar(false, true);
+    const r = await Servidor.pedir(ruta, { method: 'PUT', body: JSON.stringify({ base: version, estado: await Cuentas.sellar(local) }) });
+    if (rechazo(r)) return;
     if (r.status === 409) return bajar();   // otro dispositivo guardó antes: fusionar y reintentar
     if (!r.ok) throw new Error(String(r.status));
     version = (await r.json()).version;
@@ -107,8 +123,8 @@ const Sincro = (() => {
       if (pendiente) {
         await subir();
       } else {
-        const r = await Servidor.pedir('api/datos/version');
-        if (r.status === 401) { marcar(false, true); return; }
+        const r = await Servidor.pedir(`${ruta}/version`);
+        if (rechazo(r)) return;
         if (!r.ok) throw new Error(String(r.status));
         marcar(true);
         // base === null: este dispositivo aún no se ha sincronizado nunca.
@@ -138,7 +154,9 @@ const Sincro = (() => {
 
   function iniciar(g) {
     ganchos = g;
-    if (!Servidor.disponible) return;
+    leerMemoria();
+    ruta = Cuentas.rutaDatos();
+    if (!Servidor.disponible || !ruta) return;
     info.activa = true;
     paso();
     setInterval(paso, CADA_MS);

@@ -27,8 +27,10 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 from servidor import APPS, PAGINA_INICIO, huella_de_la_app  # noqa: E402  (misma huella y misma portada que el servidor)
 
-TEXTO_WEB = ('Entra en una y añádela a la pantalla de inicio: en iPhone, Compartir → «Añadir a pantalla de inicio»; '
-             'en Android, menú ⋮ → «Instalar aplicación». Tus datos se guardan solo en tu móvil.')
+TEXTO_WEB = ('Son dos apps independientes: instala solo la que quieras, o las dos, cada una con su icono. Entra en una y, '
+             '<b>ya dentro</b>, añádela a la pantalla de inicio: en iPhone, Compartir → «Añadir a pantalla de inicio»; '
+             'en Android, menú ⋮ → «Instalar aplicación». No añadas esta página: solo sirve para elegir. '
+             'Tus datos se guardan solo en tu móvil.')
 
 
 def preparar(salida):
@@ -60,7 +62,7 @@ def preparar(salida):
         f'<a class="app app-{app}" href="{app}/"><b>{datos["nombre"]}</b><span>{datos["descripcion"]}</span></a>'
         for app, datos in APPS.items())
     portada = PAGINA_INICIO.format(botones=botones)
-    portada = re.sub(r'<p>Entra en una.*?</p>', f'<p>{TEXTO_WEB}</p>', portada, count=1, flags=re.S)
+    portada = re.sub(r'<p>Son dos apps.*?</p>', f'<p>{TEXTO_WEB}</p>', portada, count=1, flags=re.S)
     (salida / 'index.html').write_text(portada, encoding='utf-8')
     (salida / '.nojekyll').write_text('', encoding='utf-8')   # que GitHub sirva los archivos tal cual
     print(f'Web lista en {salida}')

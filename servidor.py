@@ -1,9 +1,11 @@
 """Servidor local de MhVida y MhFitness.
 
-Hace tres cosas:
+Hace cuatro cosas:
   - sirve las dos apps, cada una en su carpeta: /organizacion/ (MhVida) y /fitness/ (MhFitness);
   - guarda los datos de cada app en este PC (datos/organizacion.json y datos/fitness.json) para que
     el ordenador y el móvil vean y cambien lo mismo. Cada app solo lee y escribe su archivo;
+  - guarda las cuentas de usuario (datos/cuentas/): cada cuenta tiene sus datos aparte, CIFRADOS en el
+    navegador con su contraseña. El servidor comprueba quién eres, pero no puede leerlos (ver «Cuentas»);
   - conecta una bóveda de Obsidian (solo MhVida): lee sus notas y crea notas nuevas en inbox/.
     Nunca modifica ni borra notas existentes.
 
@@ -16,7 +18,9 @@ Uso:
 Solo usa la biblioteca estándar de Python (3.9 o superior).
 """
 import argparse
+import base64
 import hashlib
+import hmac
 import ipaddress
 import json
 import os
@@ -25,7 +29,9 @@ import secrets
 import socket
 import ssl
 import sys
+import shutil
 import threading
+import time
 import unicodedata
 from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -130,6 +136,191 @@ class Almacen:
 
 
 ALMACENES = {app: Almacen(app) for app in APPS}
+
+
+# ---------- Cuentas ----------
+# El navegador nunca manda la contraseña. Con ella calcula PBKDF2 (600 000 vueltas) y de ahí salen dos mitades:
+# la clave que cifra los datos (se queda en el navegador) y un «autenticador» que manda aquí para entrar.
+# Aquí se guarda solo un resumen (scrypt) del autenticador, con su propia sal: si alguien copia datos/cuentas/,
+# no tiene ni la contraseña, ni el autenticador, ni forma de descifrar los datos, que ya llegan cifrados.
+#
+# datos/cuentas/cuentas.json   {"secreto": …, "usuarios": {usuario: {sal, iteraciones, verificador, sal_servidor,
+#                               resumen, creada, sesiones: [sha256 de cada sesión]}}}
+# datos/cuentas/<usuario>/<app>.json   igual que datos/<app>.json, pero el «estado» es un sobre cifrado {iv, datos}
+USUARIO_VALIDO = re.compile(r"^[a-z0-9._-]{3,32}$")
+MAX_SESIONES = 20             # dispositivos con sesión abierta a la vez por cuenta
+MAX_FALLOS, VENTANA_FALLOS = 5, 60   # 5 contraseñas mal en 60 s bloquean ese usuario desde esa IP hasta que pase el minuto
+
+
+def resumen_de(autenticador, sal):
+    """Resumen lento del autenticador. scrypt necesita OpenSSL 1.1+; si no está, PBKDF2."""
+    try:
+        return hashlib.scrypt(autenticador, salt=sal, n=2 ** 14, r=8, p=1, dklen=32).hex()
+    except (AttributeError, ValueError):
+        return hashlib.pbkdf2_hmac("sha256", autenticador, sal, 200_000).hex()
+
+
+def sobre_valido(sobre):
+    """Un dato cifrado por el navegador: {iv, datos} en base64. Lo de dentro no se puede (ni se quiere) mirar."""
+    return (isinstance(sobre, dict) and isinstance(sobre.get("iv"), str) and isinstance(sobre.get("datos"), str)
+            and 8 <= len(sobre["iv"]) <= 32 and 0 < len(sobre["datos"]) <= MAX_PETICION)
+
+
+def b64(texto, largo=None):
+    """Bytes de un texto base64, o ValueError si no lo es (o no mide lo que debe)."""
+    try:
+        bytes_ = base64.b64decode(texto, validate=True)
+    except (TypeError, ValueError):
+        raise ValueError("Datos de la cuenta no válidos")
+    if largo is not None and len(bytes_) != largo:
+        raise ValueError("Datos de la cuenta no válidos")
+    return bytes_
+
+
+class AlmacenDeCuenta(Almacen):
+    """Lo mismo que Almacen (versión + 409), en la carpeta de una cuenta."""
+
+    def __init__(self, usuario, app):
+        super().__init__(app)
+        self.usuario = usuario
+
+    @property
+    def archivo(self):
+        return DATOS / "cuentas" / self.usuario / f"{self.app}.json"
+
+    def guardar(self, base, estado):
+        self.archivo.parent.mkdir(parents=True, exist_ok=True)
+        return super().guardar(base, estado)
+
+
+class RegistroDeCuentas:
+    def __init__(self):
+        self.candado = threading.Lock()
+        self.datos = None
+        self.almacenes = {}
+        self.fallos = {}
+
+    @property
+    def archivo(self):
+        return DATOS / "cuentas" / "cuentas.json"
+
+    def _cargar(self):
+        if self.datos is None:
+            try:
+                self.datos = json.loads(self.archivo.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                self.datos = {"secreto": secrets.token_hex(32), "usuarios": {}}
+        return self.datos
+
+    def _guardar(self):
+        self.archivo.parent.mkdir(parents=True, exist_ok=True)
+        temporal = self.archivo.with_suffix(".tmp")
+        temporal.write_text(json.dumps(self.datos, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(temporal, self.archivo)
+
+    @staticmethod
+    def _huella(token):
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    def _nueva_sesion(self, cuenta):
+        """La sesión es un número aleatorio; aquí solo se guarda su huella, como con las contraseñas."""
+        token = secrets.token_urlsafe(32)
+        cuenta["sesiones"] = (cuenta.get("sesiones", []) + [self._huella(token)])[-MAX_SESIONES:]
+        return token
+
+    def crear(self, usuario, sal, iteraciones, verificador, autenticador):
+        if not USUARIO_VALIDO.fullmatch(usuario):
+            raise ValueError("Usuario no válido")
+        b64(sal, 16)
+        aut = b64(autenticador, 32)
+        if not isinstance(iteraciones, int) or not 100_000 <= iteraciones <= 10_000_000 or not sobre_valido(verificador):
+            raise ValueError("Datos de la cuenta no válidos")
+        with self.candado:
+            usuarios = self._cargar()["usuarios"]
+            if usuario in usuarios:
+                return None
+            sal_servidor = secrets.token_bytes(16)
+            cuenta = {"sal": sal, "iteraciones": iteraciones, "verificador": verificador,
+                      "sal_servidor": sal_servidor.hex(), "resumen": resumen_de(aut, sal_servidor),
+                      "creada": date.today().isoformat(), "sesiones": []}
+            token = self._nueva_sesion(cuenta)
+            usuarios[usuario] = cuenta
+            self._guardar()
+            return token
+
+    def sal_de(self, usuario):
+        """La sal de una cuenta, para que un dispositivo nuevo calcule lo mismo que al crearla. Si el usuario no
+        existe se inventa una, siempre la misma (HMAC con el secreto del servidor): así nadie puede averiguar
+        qué usuarios hay preguntando por sus sales."""
+        with self.candado:
+            d = self._cargar()
+            cuenta = d["usuarios"].get(usuario)
+            if cuenta:
+                return {"sal": cuenta["sal"], "iteraciones": cuenta["iteraciones"]}
+            falsa = hmac.new(bytes.fromhex(d["secreto"]), usuario.encode("utf-8"), hashlib.sha256).digest()[:16]
+            return {"sal": base64.b64encode(falsa).decode("ascii"), "iteraciones": 600_000}
+
+    def bloqueado(self, usuario, ip):
+        ahora = time.monotonic()
+        with self.candado:
+            recientes = [t for t in self.fallos.get((usuario, ip), []) if ahora - t < VENTANA_FALLOS]
+            self.fallos[(usuario, ip)] = recientes
+            return len(recientes) >= MAX_FALLOS
+
+    def entrar(self, usuario, autenticador, ip):
+        """Devuelve (token, cuenta), o None si el usuario o la contraseña no valen."""
+        try:
+            aut = b64(autenticador, 32)
+        except ValueError:
+            return None
+        with self.candado:
+            cuenta = self._cargar()["usuarios"].get(usuario)
+            esperado = cuenta["resumen"] if cuenta else "0" * 64
+            sal = bytes.fromhex(cuenta["sal_servidor"]) if cuenta else b"\0" * 16
+            calculado = resumen_de(aut, sal)   # se calcula también si no existe: así tarda lo mismo
+            if not cuenta or not secrets.compare_digest(calculado, esperado):
+                self.fallos.setdefault((usuario, ip), []).append(time.monotonic())
+                return None
+            token = self._nueva_sesion(cuenta)
+            self._guardar()
+            return token, cuenta
+
+    def usuario_de(self, token):
+        if not token:
+            return None
+        huella = self._huella(token)
+        with self.candado:
+            for usuario, cuenta in self._cargar()["usuarios"].items():
+                if huella in cuenta.get("sesiones", []):
+                    return usuario
+        return None
+
+    def salir(self, token):
+        huella = self._huella(token or "")
+        with self.candado:
+            for cuenta in self._cargar()["usuarios"].values():
+                if huella in cuenta.get("sesiones", []):
+                    cuenta["sesiones"].remove(huella)
+                    self._guardar()
+                    return True
+        return False
+
+    def almacen(self, usuario, app):
+        with self.candado:
+            clave = (usuario, app)
+            if clave not in self.almacenes:
+                self.almacenes[clave] = AlmacenDeCuenta(usuario, app)
+                self.almacenes[clave].cargar()
+            return self.almacenes[clave]
+
+    def vaciar(self):
+        """Solo para las pruebas: borra todas las cuentas."""
+        with self.candado:
+            shutil.rmtree(DATOS / "cuentas", ignore_errors=True)
+            self.datos, self.almacenes, self.fallos = None, {}, {}
+
+
+CUENTAS = RegistroDeCuentas()
 
 
 # ---------- Bóveda de Obsidian ----------
@@ -282,6 +473,7 @@ class Manejador(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(cuerpo)))
         self.end_headers()
         self.wfile.write(cuerpo)
+        return True   # «atendida»: ver cuentas_escritura
 
     def autorizado(self):
         """Este PC entra siempre; los demás dispositivos necesitan la clave."""
@@ -318,6 +510,8 @@ class Manejador(SimpleHTTPRequestHandler):
         if app and resto.startswith("/api/"):
             if not self.autorizado():
                 return self.responder(401, {"error": "Falta la clave de acceso"})
+            if resto.startswith("/api/cuenta/"):
+                return self.datos_de_cuenta_get(app, resto)
             almacen = ALMACENES[app]
             if resto == "/api/datos/version":
                 return self.responder(200, {"version": almacen.version})
@@ -361,6 +555,68 @@ class Manejador(SimpleHTTPRequestHandler):
             if archivo.is_file():
                 return self.service_worker(archivo, app)
         return super().do_GET()
+
+    def cuenta_de_la_peticion(self):
+        return CUENTAS.usuario_de(self.headers.get("X-MVO-Sesion", ""))
+
+    def datos_de_cuenta_get(self, app, resto):
+        usuario = self.cuenta_de_la_peticion()
+        if usuario is None:
+            return self.responder(403, {"error": "Sesión no válida", "motivo": "sesion"})
+        almacen = CUENTAS.almacen(usuario, app)
+        if resto == "/api/cuenta/datos/version":
+            return self.responder(200, {"version": almacen.version})
+        if resto == "/api/cuenta/datos":
+            with almacen.candado:
+                return self.responder(200, {"version": almacen.version, "estado": almacen.estado})
+        return self.responder(404, {"error": "No existe"})
+
+    def cuentas_escritura(self, metodo, app, resto, datos):
+        """Rutas de cuentas. Devuelve True si la ha atendido y None si la ruta no es de cuentas."""
+        usuario = str(datos.get("usuario", "")).strip().lower()
+        if metodo == "POST" and resto == "/api/cuentas/crear":
+            token = CUENTAS.crear(usuario, datos.get("sal"), datos.get("iteraciones"), datos.get("verificador"), datos.get("autenticador"))
+            if token is None:
+                return self.responder(409, {"error": "Ese usuario ya existe"})
+            print(f"  Cuenta nueva: {usuario}")
+            return self.responder(201, {"token": token})
+        if metodo == "POST" and resto == "/api/cuentas/sal":
+            if not USUARIO_VALIDO.fullmatch(usuario):
+                raise ValueError("Usuario no válido")
+            return self.responder(200, CUENTAS.sal_de(usuario))
+        if metodo == "POST" and resto == "/api/cuentas/entrar":
+            ip = self.client_address[0]
+            if CUENTAS.bloqueado(usuario, ip):
+                return self.responder(429, {"error": "Demasiados intentos. Espera un minuto."})
+            hecho = CUENTAS.entrar(usuario, datos.get("autenticador"), ip)
+            if hecho is None:
+                return self.responder(403, {"error": "Usuario o contraseña incorrectos"})
+            token, cuenta = hecho
+            return self.responder(200, {"token": token, "verificador": cuenta["verificador"], "creada": cuenta.get("creada", "")})
+        if metodo == "POST" and resto == "/api/cuentas/salir":
+            CUENTAS.salir(self.headers.get("X-MVO-Sesion", ""))
+            return self.responder(200, {})
+        if metodo == "DELETE" and resto == "/api/cuentas" and MODO_PRUEBAS:
+            CUENTAS.vaciar()
+            return self.responder(200, {})
+        if resto == "/api/cuenta/datos" and metodo in ("PUT", "DELETE"):
+            usuario = self.cuenta_de_la_peticion()
+            if usuario is None:
+                return self.responder(403, {"error": "Sesión no válida", "motivo": "sesion"})
+            almacen = CUENTAS.almacen(usuario, app)
+            if metodo == "DELETE":
+                if not MODO_PRUEBAS:
+                    return self.responder(404, {"error": "No existe"})
+                almacen.vaciar()
+                return self.responder(200, {"version": 0})
+            estado = datos.get("estado")
+            if not sobre_valido(estado):      # con cuenta, solo se aceptan datos cifrados
+                raise ValueError("Datos no válidos")
+            aceptado, version = almacen.guardar(datos.get("base"), estado)
+            if not aceptado:
+                return self.responder(409, {"version": version})
+            return self.responder(200, {"version": version})
+        return None
 
     def pagina_de_inicio(self):
         """La dirección de siempre: un botón por app. El icono que ya tenías en el móvil abre esta página;
@@ -438,6 +694,11 @@ class Manejador(SimpleHTTPRequestHandler):
             if app is None and ruta.startswith("/api/"):   # la app de antes: que no escriba nada (ver do_GET)
                 return self.responder(410, {"error": "La app se ha separado en MhVida y MhFitness: abre la dirección del PC otra vez"})
             if app is None:
+                return self.responder(404, {"error": "No existe"})
+            if resto.startswith(("/api/cuentas", "/api/cuenta/")):
+                respuesta = self.cuentas_escritura(metodo, app, resto, datos)
+                if respuesta:
+                    return
                 return self.responder(404, {"error": "No existe"})
             almacen = ALMACENES[app]
 
@@ -517,12 +778,17 @@ PAGINA_INICIO = """<!doctype html>
   a.app b {{ display: block; font-size: 1.2rem; }} a.app span {{ color: #b8a998; font-size: .95rem; }}
   a.app-organizacion {{ border-left: 6px solid #f1c58b; }} a.app-fitness {{ border-left: 6px solid #8fcba0; }}
   a.app:focus-visible {{ outline: 3px solid #f1c58b; outline-offset: 2px; }}
+  .aviso {{ display: none; margin: 0 0 1.4rem; padding: 14px 16px; border-radius: 12px; background: #3a2418; color: #f4ecdf; }}
+  .instalada .aviso {{ display: block; }}
 </style></head><body><main>
 <h1>Tus apps</h1>
-<p>Entra en una y, en el móvil, añádela a la pantalla de inicio (Compartir → Añadir a pantalla de inicio).</p>
+<p class="aviso" role="alert"><b>Este icono no es una de las apps</b>, solo la página para elegirlas. Bórralo de la pantalla de inicio, entra en MhVida o en MhFitness y añade cada una desde dentro: así cada app tiene su propio icono y se abre directamente.</p>
+<p>Son dos apps independientes. Entra en una y, ya dentro, añádela a la pantalla de inicio (Compartir → Añadir a pantalla de inicio). No añadas esta página: solo sirve para elegir.</p>
 {botones}
 </main>
 <script>
+  // Esta página no es una app. Si alguien la ha instalado en la pantalla de inicio, se lo decimos.
+  if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) document.body.classList.add('instalada');
   // Si llegas con la clave del móvil (?clave=…), cada app la recibe también.
   const q = location.search;
   if (q) document.querySelectorAll('a.app').forEach((a) => {{ a.href += q; }});

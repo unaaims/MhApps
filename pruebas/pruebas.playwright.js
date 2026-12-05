@@ -1383,8 +1383,13 @@ async (page) => {
     nuevo.on('pageerror', (e) => errores.push(`primer uso: ${e}`));
     try {
       await nuevo.goto(RAIZ + 'organizacion/');
+      // Lo primero es la pantalla de acceso: iniciar sesión, crear cuenta, importarla o seguir sin cuenta.
+      await nuevo.waitForSelector('#h-acceso');
+      cierto(await nuevo.isVisible('#btn-entrar') && await nuevo.isVisible('#btn-sin-cuenta'), 'faltan las opciones de acceso');
+      await nuevo.click('#btn-sin-cuenta');
       await nuevo.waitForSelector('#h-bienvenida');
       igual(await nuevo.textContent('#h-bienvenida'), 'Te damos la bienvenida a MhVida', 'título de la bienvenida');
+      cierto((await nuevo.textContent('.bienvenida')).includes('sin cuenta'), 'la bienvenida no dice que va sin cuenta');
       await nuevo.fill('#bienvenida-nombre', 'Alex');
       await nuevo.click('#btn-empezar');
       await nuevo.waitForSelector('#h-hoy');
@@ -1407,6 +1412,229 @@ async (page) => {
       }
     } finally { await ctx.close(); }
     await reiniciar();
+  });
+
+  // ---------- Cuentas ----------
+  // Un dispositivo nuevo: un contexto de navegador sin «mvo:ejemplo», como quien instala la app.
+  const dispositivo = async () => {
+    const ctx = await page.context().browser().newContext({ acceptDownloads: true });
+    await ctx.addInitScript(() => { window.confirm = () => true; });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errores.push(`cuentas: ${e}`));
+    return { ctx, p };
+  };
+  const borrarCuentas = () => page.request.delete(RAIZ + 'organizacion/api/cuentas', { headers: { 'X-MVO': '1' } });
+  // Todo lo que hay en el almacenamiento del navegador, junto, para buscar texto en claro.
+  const todoElAlmacen = (p) => p.evaluate(() => Object.keys(localStorage).map((k) => `${k}=${localStorage.getItem(k)}`).join('\n'));
+  const crearCuenta = async (p, usuario, contrasena, { llevar = null } = {}) => {
+    await p.waitForSelector('#h-acceso');
+    await p.check('input[name="acceso-modo"][value="crear"]');
+    await p.fill('#crear-usuario', usuario);
+    await p.fill('#crear-contrasena', contrasena);
+    await p.fill('#crear-repetir', contrasena);
+    if (llevar !== null) await (llevar ? p.check('#crear-llevar') : p.uncheck('#crear-llevar'));
+    await p.click('#btn-crear-cuenta');
+  };
+  const entrarEn = async (p, usuario, contrasena) => {
+    await p.waitForSelector('#h-acceso');
+    await p.check('input[name="acceso-modo"][value="entrar"]');
+    await p.fill('#acceso-usuario', usuario);
+    await p.fill('#acceso-contrasena', contrasena);
+    await p.click('#btn-entrar');
+  };
+  // Con cuenta, la memoria de sincronización también va cifrada: se pregunta al PC directamente.
+  const versionEnElPC = (p, app = 'organizacion') => p.evaluate(async (a) => {
+    const r = await fetch(`/${a}/api/cuenta/datos/version`, { headers: Servidor.cabeceras() });
+    return r.ok ? (await r.json()).version : -r.status;
+  }, app);
+  const nuevaTarea = async (p, titulo) => {
+    await p.fill('#tarea-rapida', titulo);
+    await p.press('#tarea-rapida', 'Enter');
+    await p.waitForSelector(`li.fila:has-text("${titulo}")`);
+  };
+
+  await prueba('Cuentas: crear cuenta con el PC, datos cifrados en el navegador y en el PC, y entrar desde otro dispositivo', async () => {
+    await borrarCuentas();
+    const a = await dispositivo();
+    const b = await dispositivo();
+    try {
+      await a.p.goto(RAIZ + 'organizacion/');
+      // Validaciones antes de crear nada.
+      await crearCuenta(a.p, 'Con espacios', 'contraseña-larga');
+      await a.p.waitForFunction(() => document.querySelector('#acceso-error').textContent.includes('3 a 32'));
+      await a.p.fill('#crear-usuario', 'prueba.uno');
+      await a.p.fill('#crear-contrasena', 'corta');
+      await a.p.fill('#crear-repetir', 'corta');
+      await a.p.click('#btn-crear-cuenta');
+      await a.p.waitForFunction(() => document.querySelector('#acceso-error').textContent.includes('al menos 8'));
+      await a.p.fill('#crear-contrasena', 'contraseña-larga');
+      await a.p.fill('#crear-repetir', 'otra-distinta');
+      await a.p.click('#btn-crear-cuenta');
+      await a.p.waitForFunction(() => document.querySelector('#acceso-error').textContent.includes('no coinciden'));
+      await a.p.fill('#crear-repetir', 'contraseña-larga');
+      await a.p.click('#btn-crear-cuenta');
+
+      // Cuenta nueva: empieza vacía con la bienvenida, que ya dice dónde se guarda.
+      await a.p.waitForSelector('#h-bienvenida');
+      cierto((await a.p.textContent('.bienvenida')).includes('cuenta «prueba.uno»'), 'la bienvenida no nombra la cuenta');
+      await a.p.fill('#bienvenida-nombre', 'Ane');
+      await a.p.click('#btn-empezar');
+      await a.p.waitForSelector('#h-hoy');
+      await nuevaTarea(a.p, 'Tarea secreta de Ane');
+      await a.p.waitForFunction(async () => (await (await fetch('/organizacion/api/cuenta/datos/version', { headers: Servidor.cabeceras() })).json()).version > 0);
+
+      // Nada en claro: ni en el navegador ni en el PC. Y la contraseña no se guarda en ningún sitio.
+      const almacen = await todoElAlmacen(a.p);
+      cierto(!almacen.includes('Tarea secreta') && !almacen.includes('Ane'), 'hay datos en claro en el navegador');
+      cierto(!almacen.includes('contraseña-larga'), 'la contraseña está guardada');
+      cierto(!almacen.includes('mvo:organizacion:estado'), 'la cuenta guarda en la clave de «sin cuenta»');
+      const enElPC = await a.p.evaluate(async () => (await fetch('/organizacion/api/cuenta/datos', { headers: Servidor.cabeceras() })).json());
+      cierto(enElPC.estado && enElPC.estado.iv && enElPC.estado.datos, 'el PC no guarda un sobre cifrado');
+      cierto(!JSON.stringify(enElPC).includes('Tarea secreta'), 'el PC tiene los datos en claro');
+      // Sin cuenta, el PC sigue con sus datos de siempre, sin mezclar.
+      const sinCuenta = await page.request.get(RAIZ + 'organizacion/api/datos');
+      cierto(!JSON.stringify(await sinCuenta.json()).includes('Tarea secreta'), 'la cuenta escribe en los datos sin cuenta');
+
+      // Al recargar sigue dentro (sesión recordada) y MhFitness comparte la sesión con sus propios datos.
+      await a.p.reload();
+      await a.p.waitForSelector('#h-hoy');
+      cierto((await a.p.textContent('h1')).includes('Ane'), 'tras recargar no está en la cuenta');
+      await a.p.goto(RAIZ + 'fitness/');
+      await a.p.waitForSelector('#h-bienvenida');
+      cierto((await a.p.textContent('.bienvenida')).includes('prueba.uno'), 'MhFitness no está en la cuenta');
+      await a.p.click('#btn-empezar');
+      await a.p.waitForSelector('#h-hoy');
+      await a.p.goto(RAIZ + 'organizacion/');
+      await a.p.waitForSelector('#h-hoy');
+
+      // Otro dispositivo: contraseña mal, luego bien; ve lo de la cuenta y lo que apunta llega al primero sin recargar.
+      await b.p.goto(RAIZ + 'organizacion/');
+      await entrarEn(b.p, 'prueba.uno', 'contraseña-mala');
+      await b.p.waitForFunction(() => document.querySelector('#acceso-error').textContent.includes('incorrectos'));
+      await entrarEn(b.p, 'Prueba.Uno', 'contraseña-larga');   // el usuario no distingue mayúsculas
+      await b.p.waitForSelector('li.fila:has-text("Tarea secreta de Ane")');
+      await nuevaTarea(b.p, 'Apuntada en el móvil');
+      await a.p.waitForSelector('li.fila:has-text("Apuntada en el móvil")', { timeout: 15000 });
+
+      // Cerrar sesión: vuelve a la pantalla de acceso, la cuenta sigue en la lista y su sesión del PC ya no vale.
+      const token = await a.p.evaluate(() => JSON.parse(localStorage.getItem('mvo:cuentas'))['prueba.uno'].token);
+      await a.p.click('#btn-ajustes');
+      await a.p.click('#btn-cuenta-salir');
+      await a.p.waitForSelector('#h-acceso');
+      cierto(await a.p.isVisible('button[data-usuario="prueba.uno"]'), 'la cuenta no sale entre las de este dispositivo');
+      igual(await a.p.inputValue('#acceso-usuario'), 'prueba.uno', 'usuario propuesto');
+      const conVieja = await page.request.get(RAIZ + 'organizacion/api/cuenta/datos', { headers: { 'X-MVO-Sesion': token } });
+      igual(conVieja.status(), 403, 'la sesión cerrada sigue valiendo en el PC');
+      cierto(!(await todoElAlmacen(a.p)).includes('Tarea secreta'), 'tras cerrar sesión hay datos en claro');
+
+      // Mismo usuario otra vez: en este dispositivo ya existe; en el otro, el PC lo rechaza.
+      await crearCuenta(a.p, 'prueba.uno', 'contraseña-larga');
+      await a.p.waitForFunction(() => document.querySelector('#acceso-error').textContent.includes('Ya hay una cuenta'));
+      // Y se vuelve a entrar (sin conexión haría falta lo mismo: se comprueba aquí, con el verificador).
+      await entrarEn(a.p, 'prueba.uno', 'contraseña-larga');
+      await a.p.waitForSelector('li.fila:has-text("Apuntada en el móvil")');
+      igual(await versionEnElPC(a.p) > 0, true, 'tras volver a entrar no hay sesión en el PC');
+    } finally { await a.ctx.close(); await b.ctx.close(); }
+  });
+
+  await prueba('Cuentas: varias cuentas no se ven entre sí, llevar los datos sin cuenta, exportar e importar la cuenta cifrada', async () => {
+    await borrarCuentas();
+    for (const app of ['organizacion', 'fitness']) await page.request.delete(RAIZ + app + '/api/datos', { headers: { 'X-MVO': '1' } });
+    const a = await dispositivo();
+    const c = await dispositivo();
+    try {
+      // Primero sin cuenta, como hasta ahora.
+      await a.p.goto(RAIZ + 'organizacion/');
+      await a.p.waitForSelector('#h-acceso');
+      await a.p.click('#btn-sin-cuenta');
+      await a.p.click('#btn-empezar');
+      await a.p.waitForSelector('#h-hoy');
+      await nuevaTarea(a.p, 'Apuntada sin cuenta');
+      await a.p.click('#btn-ajustes');
+      cierto((await a.p.textContent('#estado-cuenta')).includes('sin cuenta'), 'Ajustes no dice que va sin cuenta');
+
+      // Crear una cuenta llevándose lo que había: lo de antes pasa a la cuenta y deja de estar en claro.
+      await a.p.click('#btn-cuenta-acceso');
+      await crearCuenta(a.p, 'prueba.dos', 'segunda-clave', { llevar: true });
+      await a.p.waitForSelector('li.fila:has-text("Apuntada sin cuenta")');
+      cierto(!(await todoElAlmacen(a.p)).includes('Apuntada sin cuenta'), 'los datos llevados siguen en claro');
+
+      // Otra cuenta en el mismo dispositivo: empieza vacía y no ve nada de la primera.
+      await a.p.click('#btn-ajustes');
+      await a.p.click('#btn-cuenta-salir');
+      await crearCuenta(a.p, 'prueba.tres', 'tercera-clave');
+      cierto(!(await a.p.isVisible('#crear-llevar')), 'ofrece llevar datos que ya no hay');
+      await a.p.waitForSelector('#h-bienvenida');
+      await a.p.click('#btn-empezar');
+      await a.p.waitForSelector('#h-hoy');
+      cierto(!(await a.p.textContent('main')).includes('Apuntada sin cuenta'), 'una cuenta ve los datos de otra');
+      igual(await a.p.evaluate(() => MVOEstado().tareas.length), 0, 'tareas de la cuenta nueva');
+
+      // Volver a la primera y exportarla.
+      await a.p.click('#btn-ajustes');
+      await a.p.click('#btn-cuenta-salir');
+      await entrarEn(a.p, 'prueba.dos', 'segunda-clave');
+      await a.p.waitForSelector('li.fila:has-text("Apuntada sin cuenta")');
+      await a.p.click('#btn-ajustes');
+      const [descarga] = await Promise.all([a.p.waitForEvent('download'), a.p.click('#btn-cuenta-exportar')]);
+      igual(/^cuenta-prueba\.dos-\d{4}-\d{2}-\d{2}\.json$/.test(descarga.suggestedFilename()), true, `nombre del archivo (${descarga.suggestedFilename()})`);
+      const ruta = await descarga.path();
+      const contenido = await a.p.evaluate(() => JSON.stringify(Cuentas.exportar()));
+      cierto(!contenido.includes('Apuntada sin cuenta') && !contenido.includes('segunda-clave'), 'el archivo exportado no va cifrado');
+
+      // Importarla en otro dispositivo: con la contraseña mala no; con la buena, ahí está todo.
+      await c.p.goto(RAIZ + 'organizacion/');
+      await c.p.waitForSelector('#h-acceso');
+      await c.p.check('input[name="acceso-modo"][value="importar"]');
+      await c.p.setInputFiles('#importar-archivo', ruta);
+      await c.p.fill('#importar-contrasena', 'no-es-esta');
+      await c.p.click('#btn-importar-cuenta');
+      await c.p.waitForFunction(() => document.querySelector('#acceso-error').textContent.includes('no es la de esa cuenta'));
+      await c.p.fill('#importar-contrasena', 'segunda-clave');
+      await c.p.click('#btn-importar-cuenta');
+      await c.p.waitForSelector('li.fila:has-text("Apuntada sin cuenta")');
+
+      // Quitar la cuenta de un dispositivo borra sus datos de ahí; «Seguir sin cuenta» vuelve al modo de siempre.
+      await c.p.click('#btn-ajustes');
+      await c.p.click('#btn-cuenta-quitar');
+      await c.p.waitForSelector('#h-acceso');
+      igual(await c.p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('mvo:cuenta:prueba.dos:')).length), 0, 'quedan datos de la cuenta quitada');
+      cierto(!(await c.p.isVisible('button[data-usuario="prueba.dos"]')), 'la cuenta quitada sigue en la lista');
+      await c.p.click('#btn-sin-cuenta');
+      await c.p.waitForSelector('#h-bienvenida');
+    } finally { await a.ctx.close(); await c.ctx.close(); }
+  });
+
+  await prueba('Cuentas (servidor): sin contraseñas guardadas, sesiones falsas rechazadas, intentos limitados y usuarios que no se delatan', async () => {
+    await borrarCuentas();
+    const cab = { 'X-MVO': '1', 'Content-Type': 'application/json' };
+    const post = (ruta, datos, extra = {}) => page.request.post(RAIZ + 'organizacion/api/' + ruta, { headers: { ...cab, ...extra }, data: datos });
+    // Preguntar la sal de un usuario que no existe da una, y siempre la misma: no se sabe si existe.
+    const s1 = await (await post('cuentas/sal', { usuario: 'nadie.aqui' })).json();
+    const s2 = await (await post('cuentas/sal', { usuario: 'nadie.aqui' })).json();
+    cierto(s1.sal && s1.sal === s2.sal && s1.iteraciones === 600000, 'la sal inventada cambia o falta');
+    // Una sesión inventada no vale, ni para leer ni para escribir.
+    igual((await page.request.get(RAIZ + 'organizacion/api/cuenta/datos', { headers: { 'X-MVO-Sesion': 'inventada' } })).status(), 403, 'leer con sesión falsa');
+    igual((await page.request.put(RAIZ + 'organizacion/api/cuenta/datos', { headers: { ...cab, 'X-MVO-Sesion': 'inventada' }, data: { base: 0, estado: { iv: 'aaaaaaaaaaaaaaaa', datos: 'xx' } } })).status(), 403, 'escribir con sesión falsa');
+    // Crear una cuenta «a mano» y comprobar: sin datos en claro, 5 fallos bloquean, y la sesión buena funciona.
+    const a = await dispositivo();
+    try {
+      await a.p.goto(RAIZ + 'organizacion/');
+      await crearCuenta(a.p, 'prueba.cuatro', 'cuarta-clave-larga');
+      await a.p.waitForSelector('#h-bienvenida');
+      const token = await a.p.evaluate(() => JSON.parse(localStorage.getItem('mvo:cuentas'))['prueba.cuatro'].token);
+      // Con cuenta, el PC solo acepta datos cifrados.
+      const enClaro = await page.request.put(RAIZ + 'organizacion/api/cuenta/datos', { headers: { ...cab, 'X-MVO-Sesion': token }, data: { base: 0, estado: { tareas: [] } } });
+      igual(enClaro.status(), 400, 'acepta un estado sin cifrar');
+      for (let i = 0; i < 5; i++) igual((await post('cuentas/entrar', { usuario: 'prueba.cuatro', autenticador: btoa('x'.repeat(32)) })).status(), 403, `intento ${i + 1}`);
+      igual((await post('cuentas/entrar', { usuario: 'prueba.cuatro', autenticador: btoa('x'.repeat(32)) })).status(), 429, 'no bloquea tras 5 fallos');
+      igual((await post('cuentas/crear', { usuario: 'prueba.cuatro', sal: btoa('s'.repeat(16)), iteraciones: 600000, verificador: { iv: 'aaaaaaaaaaaaaaaa', datos: 'xx' }, autenticador: btoa('x'.repeat(32)) })).status(), 409, 'deja crear un usuario repetido');
+      igual((await post('cuentas/crear', { usuario: 'ma', sal: btoa('s'.repeat(16)), iteraciones: 600000, verificador: { iv: 'aaaaaaaaaaaaaaaa', datos: 'xx' }, autenticador: btoa('x'.repeat(32)) })).status(), 400, 'acepta un usuario no válido');
+      igual((await page.request.get(RAIZ + 'organizacion/api/cuenta/datos/version', { headers: { 'X-MVO-Sesion': token } })).status(), 200, 'la sesión buena no vale');
+      // El archivo de cuentas no se sirve.
+      igual((await page.request.get(RAIZ + 'datos/cuentas/cuentas.json')).status(), 404, 'se sirve el archivo de cuentas');
+    } finally { await a.ctx.close(); }
+    await borrarCuentas();
   });
 
   // ---------- Móvil, teclado y accesibilidad ----------
