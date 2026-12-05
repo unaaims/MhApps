@@ -1,0 +1,47 @@
+# ============================================================
+#  .gitignore de Mi Vida Organizada
+#  Todo lo que aparece aquí NUNCA entra en git (ni en GitHub).
+#  Regla: el CÓDIGO va a git; los DATOS y los SECRETOS, no.
+# ============================================================
+
+# --- Datos personales y secretos -----------------------------
+# estado.json (tu vida entera), copias estado.antes-de-*.json,
+# calendario, clave.txt (clave de acceso del móvil),
+# anthropic.txt (clave de la API) y certificados/ (ca.key y
+# servidor.key son claves privadas: si se filtran, cualquiera
+# podría hacerse pasar por tu servidor ante tu iPhone).
+datos/
+
+# Extensiones privadas (p. ej. tu plan de dieta): el servidor las carga si existen, pero no se publican
+privado/
+
+# Por si algún día aparece una clave suelta fuera de datos/
+*.key
+.env
+anthropic.txt
+clave.txt
+
+# --- Restos que generan las pruebas --------------------------
+# Notas que las pruebas crean en la bóveda de prueba
+pruebas/boveda-de-prueba/inbox/*
+!pruebas/boveda-de-prueba/inbox/.gitkeep
+# Datos que el servidor de pruebas reescribe en cada ejecución
+pruebas/datos-de-prueba/
+# Informes de Playwright
+test-results/
+playwright-report/
+
+# --- Versión web preparada en local (herramientas/preparar_web.py) ---
+_site/
+
+# --- Archivos que genera Python ------------------------------
+__pycache__/
+*.pyc
+
+# --- Herramientas y sistema ----------------------------------
+.impeccable/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

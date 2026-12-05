@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es" class="app-vida">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MhVida</title>
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#17120f">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="iconos/icono-180.png">
+  <link rel="icon" href="iconos/icono-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MhVida">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="../comun/css/estilos.css">
+</head>
+<body>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+
+  <div class="app">
+    <aside class="lateral">
+      <div class="marca">
+        <span class="marca-logo" aria-hidden="true"></span>
+        <span class="marca-texto">MhVida</span>
+      </div>
+      <nav id="nav-lateral" class="nav-lateral" aria-label="Secciones"></nav>
+    </aside>
+
+    <main id="contenido" tabindex="-1"></main>
+  </div>
+
+  <nav id="nav-inferior" class="barra-inferior" aria-label="Secciones"></nav>
+
+  <dialog id="dialogo" aria-labelledby="dialogo-titulo"></dialog>
+  <div id="tostada" class="tostada" role="status" aria-live="polite"></div>
+
+  <!-- Lo común a las dos apps está en ../comun/. Ninguna app carga nada de la otra. -->
+  <script src="../comun/js/utilidades.js"></script>
+  <script src="js/datos.js"></script>
+  <script src="../comun/js/servidor.js"></script>
+  <script src="../comun/js/sincro.js"></script>
+  <script src="js/boveda.js"></script>
+  <script src="../comun/js/calendario.js"></script>
+  <script src="../comun/js/ui.js"></script>
+  <script src="js/modulos/panel.js"></script>
+  <script src="js/modulos/finanzas.js"></script>
+  <script src="js/modulos/documentos.js"></script>
+  <script src="js/modulos/viajes.js"></script>
+  <script src="js/recordatorios.js"></script>
+  <script src="../comun/js/nucleo.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
