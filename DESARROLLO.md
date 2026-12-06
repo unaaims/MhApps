@@ -169,7 +169,12 @@ En **Gimnasio**, el botón **Sesión** de «Entrenos recientes» abre una sesió
 La tarjeta **Agenda de hoy** del Inicio junta, por hora, los eventos y los **recordatorios diarios**, con una **barra de progreso** que sube cada vez que marcas un tick (de las dos cosas). La app empieza sin ninguno: se añaden con «+ Recordatorio diario» (por ejemplo, la medicación de la mañana); se editan y se borran con el lápiz y la papelera, y se añaden con «+ Recordatorio diario». Se repiten cada día y el tick es de cada día (puedes mirar ayer o mañana; mañana no se puede marcar). Los que pasan de hora sin marcar salen como **Atrasado** en rojo, también en «Por hacer» del bloque Hoy.
 
 - **Solo avisa de lo que falta:** un recordatorio con el tick puesto nunca genera aviso, y si lo marcas después (aquí o en otro dispositivo) el aviso que estuviera a la vista se quita.
-- **Avisos al móvil:** «Activar avisos en este dispositivo» pide el permiso. Con él, si pasan 15 minutos de la hora y no está marcado, la app avisa (repite cada 30 minutos, hasta 3 veces al día). **Límite:** el aviso solo sale mientras la app está abierta o se ha usado hace poco; un navegador no puede despertarse solo sin un servidor que le envíe el aviso. En el iPhone hace falta instalar la app en la pantalla de inicio (iOS 16.4 o más).
+- **Avisos con la app cerrada desde la nube (lo preferido):** si `<meta name="mvo-avisos">` de `organizacion/index.html` tiene la dirección del servicio de `avisos-nube/` (Cloudflare Workers, gratis), los avisos salen de ahí: sin PC encendido, para cualquiera que use la app (también GitHub Pages) y con los ticks puestos fuera de casa. La app solo le manda ids, horas y ticks (nunca títulos), identificada con un código al azar en `ajustes.avisosCodigo` (va con los datos, así lo comparten tus dispositivos; con cuenta va cifrado). El service worker pone el título con lo que la app dejó en la caché `mvo-avisos-organizacion`. Cómo publicarlo: [avisos-nube/README.md](avisos-nube/README.md). Pruebas: `node avisos-nube/pruebas/pruebas.mjs`.
+- **Avisos con la app cerrada (Web Push, desde el PC):** si no hay servicio en la nube y la app se abre desde el PC, «Activar avisos en este dispositivo» pide el permiso y apunta el dispositivo en el PC. A la hora de cada recordatorio sin tick, `servidor.py` (con `avisos.py`) envía un aviso por el servicio push del fabricante (Apple, Google…) y `sw.js` lo enseña aunque la app esté cerrada. Lo **repite cada 30 minutos hasta que lo marques** (o acaba el día). Si lo marcas en otro dispositivo, también para: el PC guarda un «plan» por espacio (datos del PC o cuenta), no por dispositivo. «Probar aviso» manda uno al momento.
+  - **Límites:** los avisos salen **del PC**: con el PC apagado o sin internet no llega ninguno. El móvil solo le cuenta al PC los ticks cuando está en la wifi de casa; si marcas fuera, el aviso siguiente dirá «Ya está marcado» (Safari obliga a enseñar algo por cada aviso) hasta que vuelvas. En la versión web (GitHub Pages) no hay PC: allí solo avisa con la app abierta. En el iPhone hace falta la app instalada en la pantalla de inicio desde el PC (iOS 16.4 o más).
+  - **Privacidad:** el contenido va cifrado de extremo a extremo (RFC 8291): Apple o Google lo transportan pero no lo leen. Con cuenta, los datos van cifrados y el PC no los puede leer, así que la app le manda aparte solo título, hora y ticks de hoy de los recordatorios (en `datos/avisos/avisos.json`, solo si activas los avisos).
+  - **Cómo está hecho:** `avisos.py` implementa con la biblioteca estándar VAPID (RFC 8292, firma ECDSA P-256), el cifrado aes128gcm (RFC 8291: ECDH + HKDF + AES-128-GCM) y el envío (RFC 8030). Claves en `datos/avisos/vapid.json` (si se borra, hay que volver a activar los avisos). Solo envía a servicios push conocidos. Rutas: `/<app>/api/avisos/{clave,suscribir,plan,baja,probar}`. Pruebas: `python -m unittest pruebas/pruebas_avisos.py` (incluye el ejemplo oficial del RFC 8291).
+- **Avisos con la app abierta (de reserva):** sin PC, la propia app avisa mientras está abierta, a la hora y cada 30 minutos.
 - Datos: colecciones `recordatorios` y `recordatoriosHechos` (un registro por recordatorio y día). Código: `organizacion/js/recordatorios.js`.
 
 ## Entrenador personal (IA)
@@ -265,6 +270,8 @@ mi-vida-organizada/
 ├── sw.js                   Solo retira la app única de antes de los móviles que la tenían instalada
 ├── iniciar.bat             Arranca el servidor para PC y móvil y abre la página de las dos apps
 ├── certificados.py         Crea y renueva los certificados propios para el https de casa
+├── avisos.py               Avisos de los recordatorios con la app cerrada desde el PC (Web Push, solo biblioteca estándar)
+├── avisos-nube/            Servicio de avisos en Cloudflare Workers: avisa sin PC encendido (ver su README)
 ├── GUIA-IPHONE.md          Instalar las apps en el iPhone, paso a paso
 ├── datos/                  Tus datos, la clave de acceso y los certificados (se crea sola; no la borres ni la compartas)
 ├── privado/                Tus extensiones y herramientas personales (no se publica; ver «Extensiones privadas»)
@@ -346,7 +353,7 @@ El archivo es una función `async (page) => …` para el servidor MCP de Playwri
 - **Documentos**: buscar dentro de los PDF y Word (hoy se buscan por título, nombre y notas) y meter los archivos en «Exportar cuenta».
 - **Búsqueda con IA** en lenguaje natural de verdad: la actual es local y por palabras.
 - **Sincronizar fuera de casa**: por decisión de privacidad, el móvil solo sincroniza en la wifi de casa.
-- **Avisos fuera de la app** (notificaciones o correo matutino): el resumen solo se ve al abrirla.
+- **Avisos fuera de la app**: los recordatorios ya avisan con la app cerrada (desde el PC). Falta un resumen matutino y botón «Hecho» en el propio aviso (iPhone no admite botones en los avisos web).
 - **Comida**: base de alimentos con calorías y macros por ración; hoy cada comida se apunta a mano (con los macros opcionales). Los entrenos de fuerza ya llevan ejercicios, series y rutinas.
 - **Finanzas**: categorías personalizadas, ingresos y conexión con el banco. El gasto ya se apunta en dos toques (importe primero, categoría sugerida y habituales).
 

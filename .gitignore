@@ -28,6 +28,11 @@ pruebas/datos-de-prueba/
 test-results/
 playwright-report/
 
+# --- Servicio de avisos (avisos-nube/): secretos locales de wrangler y lo que instala npm ---
+avisos-nube/.dev.vars
+avisos-nube/.wrangler/
+avisos-nube/node_modules/
+
 # --- Versión web preparada en local (herramientas/preparar_web.py) ---
 _site/
 

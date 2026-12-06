@@ -61,6 +61,48 @@ self.addEventListener('fetch', (ev) => {
   })());
 });
 
+// ----- Avisos con la app cerrada (Web Push) -----
+// El servicio de avisos (en la nube, avisos-nube/, o tu PC, avisos.py) manda, cifrado, qué recordatorios siguen sin tick. El navegador despierta a este service worker
+// aunque la app esté cerrada, y aquí se enseña el aviso. Safari exige enseñar SIEMPRE uno por cada push: si no, retira
+// el permiso. Por eso, si resulta que ya los marcaste en este móvil (y el PC aún no lo sabe), se dice eso mismo.
+const CACHE_AVISOS = 'mvo-avisos-organizacion';   // la app deja aquí los ticks de hoy (ver js/recordatorios.js)
+
+// Lo que dejó la app: títulos de los recordatorios (la nube solo manda ids y horas) y los ticks de hoy.
+async function datosDeLaApp() {
+  try {
+    const r = await (await caches.open(CACHE_AVISOS)).match('avisos-hechos.json');
+    return (r && (await r.json())) || {};
+  } catch { return {}; }
+}
+
+async function avisoDePush(datos) {
+  const opciones = { tag: 'mvo-recordatorios', renotify: true, icon: 'iconos/icono-192.png', badge: 'iconos/icono-192.png' };
+  if (datos.tipo !== 'recordatorios') {
+    return self.registration.showNotification(datos.titulo || 'MhVida', { ...opciones, body: datos.cuerpo || '' });
+  }
+  const local = await datosDeLaApp();
+  const hechos = local.fecha === datos.fecha ? local.ids || [] : [];
+  const faltan = (datos.items || []).filter((r) => !hechos.includes(r.id))
+    .map((r) => ({ ...r, titulo: r.titulo || (local.titulos || {})[r.id] || 'Recordatorio' }));
+  if (!faltan.length) {
+    return self.registration.showNotification('Ya está marcado', {
+      ...opciones, renotify: false, silent: true,
+      body: 'Lo marcaste en este móvil, pero aún no se ha enviado. Abre la app con conexión y dejará de avisar.',
+    });
+  }
+  return self.registration.showNotification(faltan.length === 1 ? faltan[0].titulo : `${faltan.length} recordatorios sin marcar`, {
+    ...opciones,
+    body: faltan.length === 1 ? `Era a las ${faltan[0].hora}. Te lo repito cada media hora hasta que lo marques.`
+      : faltan.map((r) => `${r.titulo} (${r.hora})`).join(' · '),
+  });
+}
+
+self.addEventListener('push', (ev) => {
+  let datos = {};
+  try { datos = ev.data ? ev.data.json() : {}; } catch { /* aviso sin contenido legible: se enseña uno genérico */ }
+  ev.waitUntil(avisoDePush(datos));
+});
+
 // Al tocar un aviso se abre la app (o se vuelve a ella si ya estaba abierta).
 self.addEventListener('notificationclick', (ev) => {
   ev.notification.close();

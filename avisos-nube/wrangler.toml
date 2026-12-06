@@ -1,0 +1,19 @@
+# Servicio de avisos de MhVida en Cloudflare Workers. Cómo publicarlo: README.md de esta carpeta.
+name = "mhvida-avisos"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Cada minuto mira qué recordatorios han llegado a su hora sin tick.
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mhvida-avisos"
+database_id = "b4216c1b-ae17-46b4-848f-39c02538881a"
+
+[vars]
+# Clave pública VAPID (la que genera generar-claves.mjs). La privada va aparte, como secreto: VAPID_PRIVADA.
+VAPID_PUBLICA = "BJN0izcdipTs7GzUWml0FtvBxvVqrwzpyRrTvk18Q-DteCWdhLcSYDGDsQsUfMlwGx4hSH8k0e5MV1oHenV0Tdg"
+# Contacto que se manda a Apple y Google con cada aviso (lo exige el estándar): una URL o un mailto:.
+CONTACTO = "https://unaaims.github.io/MhApps/"

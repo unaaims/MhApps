@@ -93,7 +93,24 @@
       if (accion && accion.startsWith('doc-')) return Modulos.documentos.accion(accion, d, el, h);
       switch (accion) {
         case 'rec-avisos':
-          Recordatorios.activarAvisos().then((e) => { h.pintar(); h.tostada(e === 'activados' ? 'Avisos activados en este dispositivo.' : 'No se han podido activar los avisos.'); });
+          Recordatorios.activarAvisos().then((e) => {
+            h.pintar();
+            const cerrada = Recordatorios.modoAvisos() === 'push';
+            h.tostada(e !== 'activados' ? 'No se han podido activar los avisos.'
+              : cerrada ? `Avisos activados: te llegarán aunque la app esté cerrada${Recordatorios.origen() === 'pc' ? ' (con el PC encendido)' : ''}.`
+                : 'Avisos activados en este dispositivo (con la app abierta).');
+          });
+          return true;
+        case 'rec-probar':
+          Recordatorios.probar().then((r) => {
+            h.pintar();
+            h.tostada({
+              enviado: 'Aviso de prueba enviado: debería llegarte en unos segundos.',
+              'no-entregado': 'El servicio de avisos no ha podido entregarlo. Prueba otra vez en un rato.',
+              'sin-pc': 'No hay conexión con el servicio de avisos. ¿Tienes internet?',
+              'sin-push': 'Este dispositivo no está apuntado en el servicio de avisos. Vuelve a activar los avisos.',
+            }[r] || 'No se ha podido enviar el aviso de prueba.');
+          });
           return true;
         case 'mover-dia':
           ui.diaAgenda = Number(d.delta) ? ui.diaAgenda + Number(d.delta) : 0;
@@ -150,6 +167,12 @@
     alPlegar(el, h) {
       if (el.id === 'completadas') h.ui.completadasAbiertas = el.open;
     },
+
+    // Cada cambio (un tick, un recordatorio nuevo) o los datos que llegan de otro dispositivo se le cuentan al PC,
+    // que es quien avisa con la app cerrada.
+    alGuardar(h) { Recordatorios.publicar(h.estado()); },
+    alAdoptar(h) { Recordatorios.publicar(h.estado()); },
+    alConectar(h) { Recordatorios.publicar(h.estado()); },   // p. ej. el móvil vuelve a la wifi de casa con ticks nuevos
 
     alArrancar(h) {
       Recordatorios.iniciar(() => h.contexto());   // avisos de lo que no se ha hecho a su hora

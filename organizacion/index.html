@@ -3,9 +3,11 @@
 <head>
   <meta charset="utf-8">
   <!-- Solo se ejecuta el código de la propia app: aunque algún dato colara HTML, el navegador no correría scripts ajenos. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob: https://generativelanguage.googleapis.com https://api.anthropic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob: https://generativelanguage.googleapis.com https://api.anthropic.com https://mhvida-avisos.mhapps.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>MhVida</title>
+  <!-- Dirección del servicio de avisos con la app cerrada (avisos-nube/README.md). Vacía: solo avisa tu PC o la app abierta. -->
+  <meta name="mvo-avisos" content="https://mhvida-avisos.mhapps.workers.dev">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#17120f">
   <link rel="manifest" href="manifest.webmanifest">

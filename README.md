@@ -107,7 +107,7 @@ Para lo que haces todos los días a la misma hora: medicación, vitaminas, regar
 - Créalos con **+ Recordatorio diario** (nombre, detalle y hora). Se editan con el lápiz y se borran con la papelera.
 - Cada día empiezan sin marcar. Pulsa el tick cuando lo hagas. Puedes mirar ayer o mañana con las flechas.
 - Si pasa la hora y no está marcado, sale como **Atrasado** en rojo.
-- **Avisos en el móvil:** pulsa «Activar avisos en este dispositivo». La app te avisa si pasan 15 minutos sin marcarlo. Limitación: el aviso solo llega si la app está abierta o se ha usado hace poco (en iPhone necesita iOS 16.4 o más y la app instalada en la pantalla de inicio).
+- **Avisos en el móvil:** pulsa «Activar avisos en este dispositivo». A la hora del recordatorio te avisa, y repite cada media hora hasta que pongas el tick. Si la app tiene configurado el servicio de avisos (ver `avisos-nube/README.md`), te avisa **aunque la app esté cerrada**, sin necesitar ningún PC; ese servicio solo guarda las horas de tus recordatorios, no sus nombres. Si no, solo avisa con la app abierta. En iPhone necesita iOS 16.4 o más y la app instalada en la pantalla de inicio.
 
 ### Finanzas
 

@@ -809,24 +809,183 @@ async (page) => {
     await page.click('section[aria-labelledby="h-agenda"] li:has-text("Beber agua") [data-accion="borrar"]');
     igual(await page.locator('section[aria-labelledby="h-agenda"] li:has-text("Beber agua")').count(), 0, 'no se borra el recordatorio');
 
-    // Avisos: pasada la hora (con margen) avisa, repite a la media hora y no pasa de tres; hecho, no avisa.
+    // Avisos con la app abierta (sin PC): a su hora avisa, repite cada media hora mientras no tenga el tick; hecho, no avisa.
     const avisos = await page.evaluate(() => {
       const salidas = [];
       window.Notification = class { static get permission() { return 'granted'; } constructor(t, o) { salidas.push(o.body); } };
-      localStorage.removeItem('mvo:rec-avisos:v1');
+      localStorage.removeItem('mvo:rec-avisos:v2');
       const mk = (hecho, hhmm) => () => ({ hoy: '2026-12-01', hhmm, estado: { recordatorios: [{ id: 'a', titulo: 'Pastilla', hora: '08:00', activo: true }], recordatoriosHechos: hecho ? [{ id: 'a|2026-12-01', rec: 'a', fecha: '2026-12-01' }] : [] } });
-      Recordatorios.comprobar(mk(false, '08:10'));   // dentro del margen: nada
-      Recordatorios.comprobar(mk(false, '08:20'));   // primer aviso
-      Recordatorios.comprobar(mk(false, '08:30'));   // demasiado pronto
-      Recordatorios.comprobar(mk(false, '08:55'));   // segundo
-      Recordatorios.comprobar(mk(true, '09:30'));    // hecho: nada
-      Recordatorios.comprobar(mk(false, '09:30'));   // tercero
-      Recordatorios.comprobar(mk(false, '12:00'));   // ya van tres
-      localStorage.removeItem('mvo:rec-avisos:v1');
+      Recordatorios.comprobar(mk(false, '07:59'));   // aún no es la hora: nada
+      Recordatorios.comprobar(mk(false, '08:00'));   // primer aviso, a su hora
+      Recordatorios.comprobar(mk(false, '08:10'));   // demasiado pronto
+      Recordatorios.comprobar(mk(false, '08:30'));   // segundo
+      Recordatorios.comprobar(mk(true, '09:00'));    // hecho: nada
+      Recordatorios.comprobar(mk(false, '09:00'));   // tercero
+      Recordatorios.comprobar(mk(false, '12:00'));   // cuarto: no hay límite mientras siga sin tick
+      localStorage.removeItem('mvo:rec-avisos:v2');
       return salidas;
     });
-    igual(avisos.length, 3, `avisos enviados: ${JSON.stringify(avisos)}`);
+    igual(avisos.length, 4, `avisos enviados: ${JSON.stringify(avisos)}`);
     cierto(avisos[0].includes('Pastilla') && avisos[0].includes('08:00'), 'el aviso no dice qué falta');
+    await reiniciar();
+  });
+
+  await prueba('Recordatorios con la app cerrada: el PC avisa a su hora, repite cada media hora y para con el tick', async () => {
+    await reiniciar('#/inicio');
+    await page.request.delete(URL + 'api/avisos', { headers: { 'X-MVO': '1' } });
+    const ctx = await nuevoContexto({ viewport: { width: 390, height: 844 } });
+    await ctx.grantPermissions(['notifications'], { origin: RAIZ.replace(/\/$/, '') });
+    // Chromium de pruebas no tiene servicio push: se simula la suscripción (con una clave P-256 de verdad).
+    await ctx.addInitScript(() => {
+      window.MVO_AVISOS_NUBE = '';   // esta prueba es la de los avisos desde el PC, no desde la nube
+      if (!window.PushManager) return;
+      let sub = null;
+      const falsa = async () => {
+        const par = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+        const b64u = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        const p256dh = b64u(await crypto.subtle.exportKey('raw', par.publicKey));
+        const auth = b64u(crypto.getRandomValues(new Uint8Array(16)));
+        const endpoint = 'https://web.push.apple.com/prueba-movil';
+        return { endpoint, options: {}, toJSON: () => ({ endpoint, keys: { p256dh, auth } }), unsubscribe: async () => { sub = null; return true; } };
+      };
+      PushManager.prototype.subscribe = async function () { sub = sub || (await falsa()); return sub; };
+      PushManager.prototype.getSubscription = async function () { return sub; };
+    });
+    const movil = await ctx.newPage();
+    const enviar = async (cuando) => (await (await page.request.post(URL + 'api/avisos/comprobar', {
+      headers: { 'X-MVO': '1' }, data: { ahora: cuando / 1000 } })).json()).enviados;
+    try {
+      await movil.goto(URL + '#/inicio');
+      await movil.waitForSelector('h1');
+      await sincronizado(movil);
+      // Con el permiso ya dado, la app se apunta sola en el PC y lo dice.
+      await movil.waitForSelector('#rec-probar-aviso', { timeout: 15000 });
+      igual(await movil.evaluate(() => Recordatorios.modoAvisos()), 'push', 'modo de avisos');
+      const noche = await movil.evaluate(() => { const d = new Date(); d.setHours(22, 45, 0, 0); return d.getTime(); });
+      const titulos = (env) => env.flatMap((x) => (x.datos.items || []).map((r) => r.titulo));
+      // A las 22:45 todos los de partida han pasado su hora sin tick: sale un aviso con los tres.
+      let salida = await enviar(noche);
+      igual(salida.length, 1, 'avisos enviados');
+      igual(salida[0].endpoint, 'https://web.push.apple.com/prueba-movil', 'a qué dispositivo');
+      cierto(titulos(salida).includes('Medicación de la mañana'), `no avisa de lo pendiente: ${titulos(salida)}`);
+      igual((await enviar(noche)).length, 0, 'repite antes de la media hora');
+      // Con el tick puesto en el móvil, el PC se entera y deja de avisar de ese.
+      await movil.check('#chk-rec-rec-despertar');
+      await movil.waitForTimeout(1500);
+      salida = await enviar(noche + 31 * 60000);
+      cierto(salida.length === 1 && !titulos(salida).includes('Medicación de la mañana'), `sigue avisando del marcado: ${titulos(salida)}`);
+      cierto(titulos(salida).includes('Medicación de la noche'), 'deja de avisar de los que siguen sin marcar');
+      // Lo que se marca en OTRO dispositivo (el PC) también lo para: el plan es de los datos, no del móvil.
+      await page.reload();
+      await page.waitForSelector('#chk-rec-rec-despertar');
+      for (const id of await page.evaluate(() => MVOEstado().recordatorios.map((r) => r.id))) {
+        if (!(await page.isChecked(`#chk-rec-${id}`))) await page.check(`#chk-rec-${id}`);
+      }
+      await sincronizado();
+      await movil.waitForFunction(() => MVOEstado().recordatorios.every((r) => Recordatorios.delDia(MVOEstado(), Util.ahoraEn(MVOEstado().ajustes.zona).iso).find((x) => x.id === r.id).hecho), null, { timeout: 15000 });
+      await page.evaluate(() => new Promise((ok) => setTimeout(ok, 1200)));
+      igual((await enviar(noche + 62 * 60000)).length, 0, 'avisa aunque todo está marcado');
+      // «Probar aviso» manda uno al momento.
+      await movil.click('#rec-probar-aviso');
+      await movil.waitForSelector('.tostada:has-text("Aviso de prueba enviado")', { timeout: 5000 });
+      // El service worker enseña el aviso que llega del PC aunque la app no lo pida.
+      const cdp = await ctx.newCDPSession(movil);
+      const registro = new Promise((ok) => cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => {
+        const r = e.registrations.find((x) => x.scopeURL.endsWith('/organizacion/') && !x.isDeleted);
+        if (r) ok(r.registrationId);
+      }));
+      await cdp.send('ServiceWorker.enable');
+      await cdp.send('ServiceWorker.deliverPushMessage', { origin: RAIZ.replace(/\/$/, ''), registrationId: await registro,
+        data: JSON.stringify({ tipo: 'recordatorios', fecha: '2000-01-01', items: [{ id: 'x', titulo: 'Pastilla de prueba', hora: '08:00' }] }) });
+      await movil.waitForFunction(async () => {
+        const n = await (await navigator.serviceWorker.ready).getNotifications({ tag: 'mvo-recordatorios' });
+        return n.some((x) => x.title === 'Pastilla de prueba' && x.body.includes('08:00'));
+      }, null, { timeout: 10000 });
+    } finally { await ctx.close(); }
+    await page.request.delete(URL + 'api/avisos', { headers: { 'X-MVO': '1' } });
+    await reiniciar();
+  });
+
+  await prueba('Recordatorios con la app cerrada desde la nube: sin títulos, con código propio, y el aviso pone el nombre', async () => {
+    await reiniciar('#/inicio');
+    // La dirección de verdad (la que permite la CSP), pero el servicio está imitado: nada sale a internet.
+    const NUBE = await page.evaluate(() => document.querySelector('meta[name="mvo-avisos"]').content);
+    cierto(NUBE.startsWith('https://'), 'falta la dirección del servicio de avisos en index.html');
+    const vapid = await page.evaluate(async () => {   // clave pública VAPID de verdad, creada en el navegador
+      const par = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+      return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('raw', par.publicKey)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    });
+    const ctx = await nuevoContexto({ viewport: { width: 390, height: 844 } });
+    await ctx.grantPermissions(['notifications'], { origin: RAIZ.replace(/\/$/, '') });
+    await ctx.addInitScript(() => {
+      if (!window.PushManager) return;
+      let sub = null;
+      PushManager.prototype.subscribe = async function (op) {
+        const k = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+        const b64u = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        const endpoint = 'https://web.push.apple.com/prueba-nube';
+        const keys = { p256dh: b64u(await crypto.subtle.exportKey('raw', k.publicKey)), auth: b64u(crypto.getRandomValues(new Uint8Array(16))) };
+        sub = { endpoint, options: { applicationServerKey: op.applicationServerKey.buffer }, toJSON: () => ({ endpoint, keys }), unsubscribe: async () => { sub = null; return true; } };
+        return sub;
+      };
+      PushManager.prototype.getSubscription = async function () { return sub; };
+    });
+    // El servicio de la nube, imitado: apunta lo que le llega.
+    const llegadas = [];
+    const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, X-MVO-Avisos', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+    await ctx.route(NUBE + '/**', async (route) => {
+      const r = route.request();
+      if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+      const ruta = r.url().slice(NUBE.length).split('?')[0];
+      if (ruta !== '/clave') llegadas.push({ ruta, codigo: r.headers()['x-mvo-avisos'], cuerpo: r.postDataJSON() });
+      const respuesta = { '/clave': { clave: vapid }, '/suscribir': { ok: true }, '/plan': { guardado: true }, '/probar': { entregado: true, codigo: 201 } }[ruta] || {};
+      return route.fulfill({ status: 200, headers: { ...CORS, 'Content-Type': 'application/json' }, body: JSON.stringify(respuesta) });
+    });
+    const movil = await ctx.newPage();
+    try {
+      await movil.goto(URL + '#/inicio');
+      await movil.waitForSelector('h1');
+      await movil.waitForSelector('#rec-probar-aviso', { timeout: 15000 });
+      igual(await movil.evaluate(() => Recordatorios.origen()), 'nube', 'quién avisa');
+      cierto((await movil.textContent('.agenda-pie')).includes('solo guarda las horas'), 'no explica qué guarda la nube');
+      const alta = llegadas.find((x) => x.ruta === '/suscribir');
+      cierto(alta, 'no se apunta en la nube');
+      const codigo = await movil.evaluate(() => MVOEstado().ajustes.avisosCodigo);
+      cierto(/^[A-Za-z0-9_-]{43}$/.test(codigo || ''), `código del espacio: ${codigo}`);
+      igual(alta.codigo, codigo, 'cabecera X-MVO-Avisos');
+      igual(alta.cuerpo.suscripcion.endpoint, 'https://web.push.apple.com/prueba-nube', 'suscripción enviada');
+      cierto(alta.cuerpo.plan.recordatorios.length === 3 && alta.cuerpo.plan.recordatorios.every((r) => r.id && r.hora && !('titulo' in r)), `el plan lleva títulos: ${JSON.stringify(alta.cuerpo.plan)}`);
+      // Un tick se le cuenta a la nube, también sin títulos.
+      await movil.check('#chk-rec-rec-despertar');
+      const hoy = await movil.evaluate(() => Util.ahoraEn(MVOEstado().ajustes.zona).iso);
+      await movil.waitForTimeout(1500);
+      const ultimo = llegadas.filter((x) => x.ruta === '/plan').pop();
+      cierto(ultimo && ultimo.cuerpo.plan.hechos[hoy].includes('rec-despertar'), 'el tick no llega a la nube');
+      cierto(!JSON.stringify(llegadas).includes('Medicación'), 'algún título ha salido hacia la nube');
+      // El aviso de la nube solo trae ids: el service worker pone el nombre que guardó la app.
+      const cdp = await ctx.newCDPSession(movil);
+      const registro = new Promise((ok) => cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => {
+        const r = e.registrations.find((x) => x.scopeURL.endsWith('/organizacion/') && !x.isDeleted);
+        if (r) ok(r.registrationId);
+      }));
+      await cdp.send('ServiceWorker.enable');
+      await cdp.send('ServiceWorker.deliverPushMessage', { origin: RAIZ.replace(/\/$/, ''), registrationId: await registro,
+        data: JSON.stringify({ tipo: 'recordatorios', fecha: hoy, items: [{ id: 'rec-noche', hora: '22:30' }] }) });
+      await movil.waitForFunction(async () => {
+        const n = await (await navigator.serviceWorker.ready).getNotifications({ tag: 'mvo-recordatorios' });
+        return n.some((x) => x.title === 'Medicación de la noche' && x.body.includes('22:30'));
+      }, null, { timeout: 10000 });
+      // Y si ya estaba marcado en este móvil, no lo vuelve a pedir.
+      await cdp.send('ServiceWorker.deliverPushMessage', { origin: RAIZ.replace(/\/$/, ''), registrationId: await registro,
+        data: JSON.stringify({ tipo: 'recordatorios', fecha: hoy, items: [{ id: 'rec-despertar', hora: '08:00' }] }) });
+      await movil.waitForFunction(async () => {
+        const n = await (await navigator.serviceWorker.ready).getNotifications({ tag: 'mvo-recordatorios' });
+        return n.some((x) => x.title === 'Ya está marcado');
+      }, null, { timeout: 10000 });
+      await movil.click('#rec-probar-aviso');
+      await movil.waitForSelector('.tostada:has-text("Aviso de prueba enviado")', { timeout: 5000 });
+      igual(llegadas.filter((x) => x.ruta === '/probar').length, 1, 'probar aviso');
+    } finally { await ctx.close(); }
     await reiniciar();
   });
 

@@ -1,0 +1,9 @@
+{
+  "name": "mhvida-avisos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pruebas": "node pruebas/pruebas.mjs",
+    "publicar": "npx wrangler deploy"
+  }
+}

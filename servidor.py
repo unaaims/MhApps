@@ -5,7 +5,9 @@ Hace tres cosas:
   - guarda los datos de cada app en este PC (datos/organizacion.json y datos/fitness.json) para que
     el ordenador y el móvil vean y cambien lo mismo. Cada app solo lee y escribe su archivo;
   - guarda las cuentas de usuario (datos/cuentas/): cada cuenta tiene sus datos aparte, CIFRADOS en el
-    navegador con su contraseña. El servidor comprueba quién eres, pero no puede leerlos (ver «Cuentas»).
+    navegador con su contraseña. El servidor comprueba quién eres, pero no puede leerlos (ver «Cuentas»);
+  - envía los avisos de los recordatorios aunque la app esté cerrada (Web Push, ver avisos.py). Solo mientras
+    este PC esté encendido y con internet.
 Los archivos que se adjuntan en Documentos NO pasan por aquí: se guardan solo en cada dispositivo (comun/js/archivos.js).
 
 Uso:
@@ -35,6 +37,7 @@ from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, Thread
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+import avisos
 import certificados
 
 RAIZ = Path(__file__).resolve().parent
@@ -57,6 +60,7 @@ DATOS = RAIZ / "datos"
 HOSTS_VALIDOS = {"localhost", "127.0.0.1", "[::1]"}
 CLAVE = None         # clave exigida a los dispositivos que no son este PC (solo con --red)
 MODO_PRUEBAS = False
+AVISOS = None        # avisos.Avisos: suscripciones y envío de los avisos con la app cerrada (se crea en main)
 
 
 # ---------- Extensiones privadas ----------
@@ -400,6 +404,9 @@ class Manejador(SimpleHTTPRequestHandler):
                 return self.responder(401, {"error": "Falta la clave de acceso"})
             if resto.startswith("/api/cuenta/"):
                 return self.datos_de_cuenta_get(app, resto)
+            if resto == "/api/avisos/clave":
+                # Clave pública VAPID: el navegador la necesita para suscribirse a los avisos de este PC.
+                return self.responder(200, {"clave": AVISOS.vapid.clave_publica if AVISOS else ""})
             almacen = ALMACENES[app]
             if resto == "/api/datos/version":
                 return self.responder(200, {"version": almacen.version})
@@ -586,6 +593,8 @@ class Manejador(SimpleHTTPRequestHandler):
                 if respuesta:
                     return
                 return self.responder(404, {"error": "No existe"})
+            if resto.startswith("/api/avisos") and AVISOS:
+                return self.avisos_escritura(metodo, app, resto, datos)
             almacen = ALMACENES[app]
 
             if metodo == "PUT" and resto == "/api/datos":
@@ -604,6 +613,51 @@ class Manejador(SimpleHTTPRequestHandler):
             return self.responder(400, {"error": str(e) or "Datos no válidos"})
         except OSError as e:
             return self.responder(500, {"error": f"No se pudo guardar en el disco: {e}"})
+        return self.responder(404, {"error": "No existe"})
+
+    def espacio_de_avisos(self, app):
+        """De quién son los recordatorios: los datos del PC (sin cuenta) o los de una cuenta. None si la sesión no vale."""
+        if not self.headers.get("X-MVO-Sesion"):
+            return f"{app}|local"
+        usuario = self.cuenta_de_la_peticion()
+        return None if usuario is None else f"{app}|cuenta:{usuario}"
+
+    def avisos_escritura(self, metodo, app, resto, datos):
+        """Avisos con la app cerrada (ver avisos.py):
+          POST /api/avisos/suscribir {suscripcion, plan}  este dispositivo quiere avisos
+          POST /api/avisos/plan {plan}                     cambió algún recordatorio o algún tick
+          POST /api/avisos/baja {endpoint}                 este dispositivo ya no quiere avisos
+          POST /api/avisos/probar {endpoint}               manda ahora un aviso de prueba a este dispositivo"""
+        if metodo != "POST" and not (MODO_PRUEBAS and metodo == "DELETE"):
+            return self.responder(405, {"error": "Método no permitido"})
+        if MODO_PRUEBAS and metodo == "DELETE" and resto == "/api/avisos":
+            AVISOS.espacios.clear()
+            PRUEBAS_AVISOS.clear()
+            return self.responder(200, {})
+        if MODO_PRUEBAS and resto == "/api/avisos/comprobar":
+            # Las pruebas fijan la hora («ahora», segundos desde 1970) y ven qué se habría enviado.
+            PRUEBAS_AVISOS.clear()
+            AVISOS.comprobar(float(datos.get("ahora") or time.time()))
+            return self.responder(200, {"enviados": list(PRUEBAS_AVISOS)})
+        espacio = self.espacio_de_avisos(app)
+        if espacio is None:
+            return self.responder(403, {"error": "Sesión no válida", "motivo": "sesion"})
+        if resto == "/api/avisos/suscribir":
+            suscripcion = avisos.suscripcion_valida(datos.get("suscripcion"))
+            if not suscripcion:
+                raise ValueError("Suscripción no válida")
+            AVISOS.suscribir(espacio, suscripcion, avisos.plan_valido(datos["plan"]) if "plan" in datos else None)
+            return self.responder(200, {"ok": True})
+        if resto == "/api/avisos/plan":
+            return self.responder(200, {"guardado": AVISOS.poner_plan(espacio, avisos.plan_valido(datos.get("plan")))})
+        if resto == "/api/avisos/baja":
+            AVISOS.baja(str(datos.get("endpoint", "")))
+            return self.responder(200, {"ok": True})
+        if resto == "/api/avisos/probar":
+            codigo = AVISOS.probar(espacio, str(datos.get("endpoint", "")))
+            if codigo is None:
+                return self.responder(404, {"error": "Este dispositivo no tiene los avisos activados en este PC"})
+            return self.responder(200, {"entregado": codigo in (200, 201, 202), "codigo": codigo})
         return self.responder(404, {"error": "No existe"})
 
     def do_HEAD(self):
@@ -743,12 +797,20 @@ class Servidor(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
+PRUEBAS_AVISOS = []   # con --pruebas, los avisos no salen a internet: se apuntan aquí
+
+
+def enviar_de_prueba(suscripcion, datos):
+    PRUEBAS_AVISOS.append({"endpoint": suscripcion["endpoint"], "datos": datos})
+    return 410 if "caducada" in suscripcion["endpoint"] else 201
+
+
 def en_segundo_plano(servidor):
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
 
 
 def main():
-    global DATOS, CLAVE, MODO_PRUEBAS, ACTIVAS
+    global DATOS, CLAVE, MODO_PRUEBAS, ACTIVAS, AVISOS
     p = argparse.ArgumentParser(description="Servidor local de MhVida y MhFitness")
     p.add_argument("--puerto", type=int, default=5173, help="Puerto para este PC (http)")
     p.add_argument("--puerto-seguro", type=int, default=5443, help="Puerto para el móvil (https), con --red")
@@ -784,6 +846,11 @@ def main():
                  "    python herramientas/separar_estado.py            # para hacerlo")
     for x in ACTIVAS:
         ALMACENES[x].cargar()
+    # Avisos con la app cerrada: un hilo mira cada 30 s si algún recordatorio ha llegado a su hora sin tick.
+    # En las pruebas no sale nada a internet y la hora la ponen ellas (/api/avisos/comprobar).
+    AVISOS = avisos.Avisos(DATOS / "avisos", enviar=enviar_de_prueba if MODO_PRUEBAS else None)
+    if not MODO_PRUEBAS:
+        AVISOS.en_marcha()
 
     for x in ACTIVAS:
         print(f"{APPS[x]['nombre']:<10} en este PC: http://localhost:{a.puerto}/{x}/   (datos: {ALMACENES[x].archivo})")
@@ -831,6 +898,7 @@ def main():
             print(f"\nHuella del certificado: {certs['huella']}")
             print(f"El certificado del servidor vale hasta el {certs['caduca']} y se renueva solo.")
 
+    print("\nAvisos de los recordatorios: salen aunque la app esté cerrada mientras esta ventana siga abierta (y haya internet).")
     print("\nCierra esta ventana (o Ctrl+C) para parar.", flush=True)
     try:
         principal.serve_forever()

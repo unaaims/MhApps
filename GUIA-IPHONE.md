@@ -60,6 +60,7 @@ Si apuntaste algo en el iPhone con la app vieja sin conexión y no llegó a sinc
 - **PC apagado o fuera de casa:** cada app se abre y funciona. Un aviso arriba indica que no hay conexión con el PC. Lo que apuntes se guarda en el iPhone.
 - **De vuelta en casa con el PC encendido:** abre la app. Envía lo apuntado y recibe lo que hayas cambiado en el PC. Si cambiaste cosas en los dos sitios, se juntan sin perder nada; si tocaste el mismo elemento en los dos, vale el último en sincronizar.
 - **La sincronización ocurre con la app abierta.** El iPhone no deja sincronizar en segundo plano.
+- **Avisos de los recordatorios:** en el Inicio de MhVida, pulsa «Activar avisos en este dispositivo» (en la app instalada, no en Safari) y acepta. Pulsa «Probar aviso»: en unos segundos te llega uno. Desde entonces el PC te avisa a la hora de cada recordatorio, **aunque la app esté cerrada**, y repite cada media hora hasta que pongas el tick. Si está configurado el servicio de avisos en la nube (`avisos-nube/README.md`), no hace falta el PC encendido. Si no, los avisos salen del PC: tiene que estar encendido y con internet (el iPhone puede estar fuera de casa), y un tick puesto fuera de casa no le llega hasta que vuelvas a la wifi; mientras, el aviso dirá «Ya está marcado».
 - **Documentos:** los archivos que adjuntas (PDF, Word, fotos…) se quedan en el dispositivo donde los adjuntas. En el otro verás su ficha con «En otro dispositivo»; para llevarlos, usa Ajustes → «Descargar datos» y «Cargar datos».
 
 ## Si algo no funciona
