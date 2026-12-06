@@ -378,7 +378,7 @@ def enviar_http(suscripcion, datos, vapid, ttl):
         "Content-Type": "application/octet-stream",
         "TTL": str(ttl),          # si el móvil está apagado, el aviso caduca a la media hora (ya llegará el siguiente)
         "Urgency": "high",
-        "Topic": "recordatorios",  # uno nuevo sustituye al anterior que aún no se hubiera entregado
+        # Sin cabecera Topic: Apple la rechazaba con BadWebPushTopic.
     })
     try:
         with urllib.request.urlopen(peticion, timeout=15) as r:

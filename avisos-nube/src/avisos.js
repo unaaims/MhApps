@@ -103,7 +103,7 @@ async function enviar(env, s, datos) {
         'Content-Type': 'application/octet-stream',
         TTL: String(REPETIR * 60),   // si el móvil está apagado, caduca a la media hora (ya llegará el siguiente)
         Urgency: 'high',
-        Topic: 'recordatorios',      // uno nuevo sustituye al que aún no se hubiera entregado
+        // Sin cabecera Topic: Apple rechazaba «recordatorios» con BadWebPushTopic (aunque cumple el RFC 8030).
       },
     });
     if (r.status >= 300) {
