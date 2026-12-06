@@ -11,7 +11,7 @@ Modulos.hoy = (() => {
           ${UI.iconoFila('entreno', 'salud')}
           <div class="fila-cuerpo">
             <p class="fila-titulo">Hoy es día de descanso</p>
-            <p class="fila-meta"><span>Plan de la semana: ${s.hechos} de ${s.objetivo}</span></p>
+            <p class="fila-meta"><span>Plan de la semana: ${e(s.hechos)} de ${e(s.objetivo)}</span></p>
           </div>
           <div class="fila-acciones"><button class="boton-texto" id="hoy-registrar-entreno" data-accion="anadir" data-tipo="entreno">Registrar</button></div>
         </li>`;
@@ -21,10 +21,10 @@ Modulos.hoy = (() => {
         ${UI.iconoFila('entreno', 'salud')}
         <div class="fila-cuerpo">
           <p class="fila-titulo">${s.hechoHoy ? 'Entreno de hoy hecho' : `Hoy toca ${e(s.toca.toLowerCase())}`}</p>
-          <p class="fila-meta"><span>Plan de la semana: ${s.hechos} de ${s.objetivo}</span></p>
+          <p class="fila-meta"><span>Plan de la semana: ${e(s.hechos)} de ${e(s.objetivo)}</span></p>
         </div>
         <div class="fila-acciones">${s.hechoHoy ? '' : s.rutinaId
-    ? `<button class="boton-texto" id="hoy-empezar-rutina" data-accion="ent-empezar-rutina" data-id="${s.rutinaId}">Empezar</button>`
+    ? `<button class="boton-texto" id="hoy-empezar-rutina" data-accion="ent-empezar-rutina" data-id="${e(s.rutinaId)}">Empezar</button>`
     : '<button class="boton-texto" id="hoy-registrar-entreno" data-accion="anadir" data-tipo="entreno">Registrar</button>'}</div>
       </li>`;
   }
@@ -50,7 +50,7 @@ Modulos.hoy = (() => {
     const filas = [
       fila({
         ruta: 'gimnasio', nombre: 'Gimnasio', area: 'salud', ic: 'entreno',
-        dato: `<b>${s.hechos} de ${s.objetivo}</b> entrenos esta semana`,
+        dato: `<b>${e(s.hechos)} de ${e(s.objetivo)}</b> entrenos esta semana`,
         sub: 'Rutinas, plan de la semana, constancia y progreso',
         fraccion: s.objetivo ? s.hechos / s.objetivo : 0,
       }),

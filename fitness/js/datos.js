@@ -82,6 +82,7 @@ const Datos = (() => {
     if (!(guardado.ajustes && guardado.ajustes.dietaPlanSembrado)) sembrarPlanDieta(estado);
 
     for (const k of Object.keys(estado)) if (!PROPIAS.has(k)) delete estado[k];
+    Util.limpiarIds(estado);   // ningún id raro llega a pintarse (ver Util.limpiarIds)
     estado.version = VERSION;
     return estado;
   }

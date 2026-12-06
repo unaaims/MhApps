@@ -1211,6 +1211,42 @@ async (page) => {
     igual((await page.request.get(URL + 'api/boveda/notas')).status(), 404, 'la ruta de Obsidian sigue viva');
   });
 
+  await prueba('Seguridad: Host ajeno, id con HTML, adjuntos que ejecutan código y usuarios con punto final', async () => {
+    // DNS rebinding: una web que se hace pasar por este PC llega con su propio nombre en Host.
+    igual((await page.request.get(URL + 'api/datos', { headers: { Host: 'atacante.example:5174' } })).status(), 421, 'acepta un Host ajeno');
+    igual((await page.request.put(URL + 'api/datos', { headers: { Host: 'atacante.example:5174', 'X-MVO': '1' }, data: { base: 0, estado: { tareas: [] } } })).status(), 421, 'escribe con un Host ajeno');
+    igual((await page.request.head(RAIZ + 'servidor.py')).status(), 405, 'HEAD se salta los filtros');
+    // Un id con comillas y etiquetas (de otro dispositivo o de una copia) no se pinta tal cual.
+    await reiniciar();
+    const { version } = await (await page.request.get(URL + 'api/datos/version')).json();
+    const malo = 'x"><img src=x onerror="window.__xss=1">';
+    const estado = await page.evaluate(() => JSON.parse(localStorage.getItem('mvo:organizacion:estado')));
+    estado.tareas.push({ id: malo, origen: 'manual', titulo: 'Tarea con id raro', hecha: false, area: 'personal', prioridad: 'alta' });
+    igual((await page.request.put(URL + 'api/datos', { headers: { 'X-MVO': '1' }, data: { base: version, estado } })).status(), 200, 'guardar en el PC');
+    await page.waitForFunction(() => document.body.innerText.includes('Tarea con id raro'), null, { timeout: 15000 });
+    await page.reload();
+    await page.waitForSelector('text=Tarea con id raro');
+    igual(await page.evaluate(() => window.__xss || 0), 0, 'el id ejecutó código');
+    igual(await page.locator('img[onerror]').count(), 0, 'el id metió una etiqueta');
+    cierto(await page.evaluate((m) => !JSON.parse(localStorage.getItem('mvo:organizacion:estado')).tareas.some((t) => t.id === m), malo), 'el id raro sigue en el estado');
+    // Un .html o un .svg adjunto se descarga: abierto en una pestaña correría con los permisos de la app.
+    await page.goto(URL + '#/documentos');
+    await page.waitForSelector('#doc-archivos', { state: 'attached' });
+    await page.setInputFiles('#doc-archivos', [
+      { name: 'factura.html', mimeType: 'text/html', buffer: Buffer.from('<script>document.title = "XSS"</script>') },
+      { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>document.title = "XSS"</script></svg>') }]);
+    for (const nombre of ['factura', 'logo']) {
+      const boton = page.locator(`[data-accion="doc-abrir"][aria-label*="${nombre}"]`).first();
+      await boton.waitFor();
+      const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), boton.click()]);
+      cierto(/\.(html|svg)$/.test(descarga.suggestedFilename()), `${nombre} no se descargó`);
+    }
+    igual(page.context().pages().length, 1, 'se abrió una pestaña con un archivo que ejecuta código');
+    // Windows quita el punto final de las carpetas: «abc.» sería la carpeta de «abc».
+    for (const usuario of ['abc.', 'con', '.abc'])
+      igual((await page.request.post(URL + 'api/cuentas/sal', { headers: { 'X-MVO': '1' }, data: { usuario } })).status(), 400, `acepta el usuario ${usuario}`);
+  });
+
   await prueba('Servidor: la versión de la caché de sw.js se calcula sola a partir de los archivos', async () => {
     for (const app of ['organizacion', 'fitness']) {   // cada app con su caché: una no borra la de la otra
       const sw = await (await page.request.get(RAIZ + app + '/sw.js')).text();

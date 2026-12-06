@@ -188,7 +188,7 @@ Modulos.finanzas = (() => {
           ${UI.iconoFila('repetir', 'dinero')}
           <div class="fila-cuerpo">
             <p class="fila-titulo"><span>${e(p.nombre)}</span><span class="importe">${Util.euros(p.importe)}</span></p>
-            <p class="fila-meta"><span>Cada día ${p.dia}</span><span>·</span><span ${dias <= 1 ? 'class="vencida"' : ''}>${Util.plazo(p.proximo, hoy)}, ${Util.fechaCorta(p.proximo)}</span></p>
+            <p class="fila-meta"><span>Cada día ${e(p.dia)}</span><span>·</span><span ${dias <= 1 ? 'class="vencida"' : ''}>${Util.plazo(p.proximo, hoy)}, ${Util.fechaCorta(p.proximo)}</span></p>
           </div>
           <div class="fila-acciones">
             ${UI.botonEditar('pagoFijo', p.id, p.nombre)}

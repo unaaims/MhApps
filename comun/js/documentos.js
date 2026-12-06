@@ -21,8 +21,11 @@ Modulos.documentos = (() => {
     { clase: 'word', nombre: 'Word', ext: ['doc', 'docx', 'odt', 'rtf', 'pages'] },
     { clase: 'presentacion', nombre: 'PowerPoint', ext: ['ppt', 'pptx', 'odp', 'key'] },
     { clase: 'hoja', nombre: 'Excel', ext: ['xls', 'xlsx', 'ods', 'csv', 'numbers'] },
-    { clase: 'imagen', nombre: 'Imagen', ext: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'svg', 'bmp', 'avif'], ver: true },
-    { clase: 'texto', nombre: 'Texto', ext: ['txt', 'md', 'json', 'log', 'xml', 'html'], ver: true },
+    { clase: 'imagen', nombre: 'Imagen', ext: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp', 'avif'], ver: true },
+    { clase: 'texto', nombre: 'Texto', ext: ['txt', 'md', 'json', 'log'], ver: true },
+    // Páginas web y SVG pueden llevar código (JavaScript). Abiertos aquí se ejecutarían con los permisos de la app
+    // (verían tus datos y tus claves), así que se descargan y los abre el navegador como un archivo cualquiera.
+    { clase: 'web', nombre: 'Página web', ext: ['html', 'htm', 'xhtml', 'xml', 'svg', 'mht', 'mhtml'] },
     { clase: 'audio', nombre: 'Audio', ext: ['mp3', 'm4a', 'wav', 'ogg', 'aac', 'flac'], ver: true },
     { clase: 'video', nombre: 'Vídeo', ext: ['mp4', 'mov', 'webm', 'm4v'], ver: true },
     { clase: 'comprimido', nombre: 'Comprimido', ext: ['zip', 'rar', '7z'] },
@@ -221,11 +224,25 @@ Modulos.documentos = (() => {
 
   // Lo que el navegador sabe enseñar (PDF, fotos, texto…) se abre en una pestaña nueva; lo demás (Word,
   // PowerPoint…) se descarga y lo abre el programa del sistema. Si el navegador bloquea la pestaña, se descarga.
+  // Con qué tipo se abre en pestaña: solo tipos que el navegador enseña sin ejecutar nada. El tipo guardado en la
+  // ficha no basta (puede venir de una copia .json o de otro dispositivo): un .txt con tipo text/html ejecutaría código.
+  const MIME_INERTE = /^(application\/pdf|image\/(png|jpeg|gif|webp|avif|bmp|heic|heif)|audio\/[\w.+-]+|video\/[\w.+-]+)$/i;
+  function tipoParaAbrir(archivo) {
+    const clase = claseDe(archivo);
+    if (!clase.ver) return '';
+    if (clase.clase === 'texto') return 'text/plain;charset=utf-8';
+    const mime = String(archivo.mime || '').toLowerCase().split(';')[0].trim();
+    if (MIME_INERTE.test(mime)) return mime;
+    const deExtension = MIME[extension(archivo.nombre)] || '';
+    return MIME_INERTE.test(deExtension) ? deExtension : '';
+  }
+
   async function abrir(d, h) {
     const blob = await contenido(d, h);
     if (!blob) return;
-    if (claseDe(d.archivo).ver) {
-      const url = URL.createObjectURL(new File([blob], d.archivo.nombre, { type: d.archivo.mime }));
+    const tipo = tipoParaAbrir(d.archivo);
+    if (tipo) {
+      const url = URL.createObjectURL(new File([blob], d.archivo.nombre, { type: tipo }));
       const ventana = window.open(url, '_blank');
       setTimeout(() => URL.revokeObjectURL(url), 5 * 60000);   // la pestaña ya lo ha cargado
       if (ventana) return;

@@ -197,7 +197,7 @@ Modulos.inicio = (() => {
   function filaTarea(t, hoy) {
     return `
       <li class="fila ${t.hecha ? 'hecha' : ''}">
-        <label class="toque"><input type="checkbox" class="casilla" id="chk-tareas-${t.id}" data-accion="alternar" data-col="tareas" data-campo="hecha" data-id="${t.id}" ${t.hecha ? 'checked' : ''} aria-label="Completar: ${e(t.titulo)}"></label>
+        <label class="toque"><input type="checkbox" class="casilla" id="chk-tareas-${e(t.id)}" data-accion="alternar" data-col="tareas" data-campo="hecha" data-id="${e(t.id)}" ${t.hecha ? 'checked' : ''} aria-label="Completar: ${e(t.titulo)}"></label>
         <div class="fila-cuerpo">
           <p class="fila-titulo">${e(t.titulo)}</p>
           <p class="fila-meta">

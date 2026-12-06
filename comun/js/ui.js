@@ -114,11 +114,11 @@ const UI = (() => {
     `<button class="boton-texto" id="btn-anadir-${tipo}" data-accion="anadir" data-tipo="${tipo}">${icono('mas')}${texto}</button>`;
 
   const botonEditar = (form, id, nombre) =>
-    `<button class="boton-mini" id="ed-${form}-${id}" data-accion="editar" data-form="${form}" data-id="${id}" aria-label="Editar: ${e(nombre)}">${icono('editar')}</button>`;
+    `<button class="boton-mini" id="ed-${e(form)}-${e(id)}" data-accion="editar" data-form="${e(form)}" data-id="${e(id)}" aria-label="Editar: ${e(nombre)}">${icono('editar')}</button>`;
 
   // "foco" es el id del control que recibe el foco tras borrar.
   const botonBorrar = (coleccion, id, nombre, mensaje, foco) =>
-    `<button class="boton-mini borrar" id="del-${coleccion}-${id}" data-accion="borrar" data-col="${coleccion}" data-id="${id}" data-msg="${e(mensaje)}" data-foco="${foco}" aria-label="Borrar: ${e(nombre)}">${icono('borrar')}</button>`;
+    `<button class="boton-mini borrar" id="del-${e(coleccion)}-${e(id)}" data-accion="borrar" data-col="${e(coleccion)}" data-id="${e(id)}" data-msg="${e(mensaje)}" data-foco="${e(foco)}" aria-label="Borrar: ${e(nombre)}">${icono('borrar')}</button>`;
 
   const etiqueta = (texto, area) => `<span class="etiqueta area-${e(area)}">${e(texto)}</span>`;
   const iconoFila = (nombre, area) => `<span class="fila-icono area-${e(area)}">${icono(nombre)}</span>`;

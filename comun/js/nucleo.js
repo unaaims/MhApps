@@ -557,7 +557,8 @@ const Nucleo = (() => {
       obtener: () => estado,
       // Llegan datos del PC (de otro dispositivo, o fusionados con lo de este).
       adoptar(nuevo) {
-        estado = nuevo;
+        // Lo que llega del PC pasa por la misma revisión que lo que se carga de este navegador o de una copia.
+        estado = Datos.normalizar(nuevo) || estado;
         Datos.guardar(estado);
         borrado = null;
         repintarSinMolestar();

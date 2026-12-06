@@ -439,7 +439,7 @@ Formularios.gastoViaje = {
     const valor = (id) => (modo === 'importes' ? d.reparto?.[id] : d.pesos?.[id]) ?? '';
     const casillas = viaje.personas.map((p) => `
       <label class="marca-persona"><input class="casilla" type="checkbox" name="entre-${p.id}" value="1" ${entre.includes(p.id) ? 'checked' : ''}> <span>${Util.escapar(p.nombre)}</span></label>`).join('');
-    const partes = viaje.personas.map((p) => UI.cantidad(`parte-${p.id}`, `${p.nombre} (${modo === 'importes' ? '€' : 'partes'})`, valor(p.id), { min: 0, paso: modo === 'importes' ? 0.01 : 1, requerido: false })).join('');
+    const partes = viaje.personas.map((p) => UI.cantidad(`parte-${p.id}`, `${UI.e(p.nombre)} (${modo === 'importes' ? '€' : 'partes'})`, valor(p.id), { min: 0, paso: modo === 'importes' ? 0.01 : 1, requerido: false })).join('');
     const reparto = varios ? `
       <fieldset class="campo">
         <legend>Quién lo comparte</legend>

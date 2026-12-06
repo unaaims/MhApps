@@ -26,7 +26,9 @@ const Cuentas = (() => {
   const LISTA = 'mvo:cuentas';         // { usuario: { usuario, sal, iteraciones, verificador, servidor, token, creada } }
   const SESION = 'mvo:sesion';         // { tipo: 'cuenta', usuario } | { tipo: 'invitado' } | { tipo: 'fuera' }
   const TEXTO_VERIFICADOR = 'mvo-cuenta-ok';
-  const USUARIO_VALIDO = /^[a-z0-9._-]{3,32}$/;
+  // Empieza y acaba en letra o número, y no es un nombre reservado de Windows (el PC guarda cada cuenta en una
+  // carpeta con su nombre, y Windows quita el punto final: «unai.» sería la carpeta de «unai»). Igual que servidor.py.
+  const USUARIO_VALIDO = /^(?!(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$))[a-z0-9](?:[a-z0-9._-]{1,30}[a-z0-9])$/;
   const MIN_CONTRASENA = 8;
   const FORMATO_EXPORTADA = 'mhapps-cuenta';
 
@@ -202,7 +204,7 @@ const Cuentas = (() => {
   // ----- Crear, entrar, salir -----
   function validar(usuario, contrasena) {
     if (!disponibles()) throw new Error('Este navegador no permite cifrar aquí (hace falta https). Usa la app sin cuenta.');
-    if (!USUARIO_VALIDO.test(usuario)) throw new Error('El usuario debe tener de 3 a 32 letras sin tildes, números, puntos, guiones o guiones bajos.');
+    if (!USUARIO_VALIDO.test(usuario)) throw new Error('El usuario debe tener de 3 a 32 letras sin tildes, números, puntos, guiones o guiones bajos, y empezar y acabar en letra o número.');
     if (contrasena.length < MIN_CONTRASENA) throw new Error(`La contraseña debe tener al menos ${MIN_CONTRASENA} caracteres.`);
   }
 

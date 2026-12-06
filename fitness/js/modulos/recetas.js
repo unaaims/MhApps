@@ -20,8 +20,8 @@ Modulos.recetas = (() => {
             <span>·</span><span>P ${g0(r.proteina)} g</span><span>H ${g0(r.hidratos)} g</span><span>G ${g0(r.grasa)} g</span>
           </p>
           <p class="fila-meta">
-            ${video ? `<a class="boton-texto" id="video-${r.id}" href="${e(video)}" target="_blank" rel="noopener">${icono('externo')}Ver el vídeo</a>` : ''}
-            <button class="boton-texto" id="rec-${r.id}" data-accion="rec-apuntar" data-id="${r.id}" aria-label="Apuntar hoy: ${e(r.nombre)}">Apuntar hoy${icono('siguiente')}</button>
+            ${video ? `<a class="boton-texto" id="video-${e(r.id)}" href="${e(video)}" target="_blank" rel="noopener">${icono('externo')}Ver el vídeo</a>` : ''}
+            <button class="boton-texto" id="rec-${e(r.id)}" data-accion="rec-apuntar" data-id="${e(r.id)}" aria-label="Apuntar hoy: ${e(r.nombre)}">Apuntar hoy${icono('siguiente')}</button>
           </p>
           ${r.ingredientes || r.pasos ? `
             <details class="desplegable">

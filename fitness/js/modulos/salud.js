@@ -431,9 +431,9 @@ Modulos.salud = (() => {
     if (!Modulos.dietas) return '';   // la versión web no lleva Dietas
     const h = Modulos.dietas.resumenHoy(hoy, estado);
     return `
-      <a class="boton-dietas ancho" id="ir-dietas" href="#/dietas" aria-label="Dietas: menú de hoy, ${h.nombre}${h.variante ? ` opción ${h.variante}` : ''}, ${Util.numero(h.kcal)} kilocalorías">
+      <a class="boton-dietas ancho" id="ir-dietas" href="#/dietas" aria-label="Dietas: menú de hoy, ${e(h.nombre)}${h.variante ? ` opción ${e(h.variante)}` : ''}, ${Util.numero(h.kcal)} kilocalorías">
         <span class="boton-dietas-emoji" aria-hidden="true">🥗</span>
-        <span class="boton-dietas-texto"><b>Dietas</b><span>Hoy · ${h.nombre.toLowerCase()}${h.variante ? ` ${h.variante}` : ''} · ${Util.numero(h.kcal)} kcal</span></span>
+        <span class="boton-dietas-texto"><b>Dietas</b><span>Hoy · ${e(h.nombre.toLowerCase())}${h.variante ? ` ${e(h.variante)}` : ''} · ${Util.numero(h.kcal)} kcal</span></span>
         <span class="boton-dietas-flecha" aria-hidden="true">${icono('siguiente')}</span>
       </a>`;
   }

@@ -204,6 +204,7 @@ const Datos = (() => {
     }
     estado.gastos.forEach((g) => { if (!CATEGORIAS[g.categoria]) g.categoria = 'otros'; });
     for (const k of Object.keys(estado)) if (!PROPIAS.has(k)) delete estado[k];
+    Util.limpiarIds(estado);   // ningún id raro llega a pintarse (ver Util.limpiarIds)
     estado.version = VERSION;
     return estado;
   }

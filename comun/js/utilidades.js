@@ -5,6 +5,22 @@ const Util = (() => {
     String(texto ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+  // Los id se pintan dentro de atributos HTML (data-id="…"). Los datos pueden venir de otro dispositivo (el PC) o de
+  // una copia .json, así que un id con comillas o < > podría colar código en la página (XSS). Al cargar el estado,
+  // cualquier «id» (también los de dentro de listas, como las personas de un viaje) que no sea un texto o número
+  // sencillo se sustituye por uno nuevo.
+  const ID_SEGURO = /^[^\s"'<>&`\\]{1,120}$/u;   // sin espacios, comillas, < > & ni barras invertidas
+  const idSeguro = (id) => (typeof id === 'number' && Number.isFinite(id)) || (typeof id === 'string' && ID_SEGURO.test(id));
+  function limpiarIds(valor, profundidad = 0) {
+    if (!valor || typeof valor !== 'object' || profundidad > 12) return valor;
+    if (Array.isArray(valor)) { valor.forEach((x) => limpiarIds(x, profundidad + 1)); return valor; }
+    for (const [k, v] of Object.entries(valor)) {
+      if ((k === 'id' || /Id$/.test(k)) && v != null && v !== '' && !idSeguro(v)) valor[k] = nuevoId();
+      else if (v && typeof v === 'object') limpiarIds(v, profundidad + 1);
+    }
+    return valor;
+  }
   const dos = (n) => String(n).padStart(2, '0');
 
   // ----- Zonas horarias -----
@@ -134,7 +150,7 @@ const Util = (() => {
   const conEjemplo = () => { try { return localStorage.getItem('mvo:ejemplo') === '1'; } catch { return false; } };
 
   return {
-    escapar, nuevoId, zonaValida, zonaDelNavegador, zonasDisponibles, ahoraEn,
+    escapar, nuevoId, idSeguro, limpiarIds, zonaValida, zonaDelNavegador, zonasDisponibles, ahoraEn,
     sumarDias, diasEntre, inicioSemana, mesDe, sumarMeses, diasDelMes, proximoDia,
     fechaLarga, fechaCompleta, fechaCorta, nombreMes, relativa, plazo, saludo,
     euros, numero, plural, tamano, limitar, normalizar, detectarVencimiento, conEjemplo,
