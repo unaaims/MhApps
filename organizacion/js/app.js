@@ -104,6 +104,8 @@
         case 'rec-probar':
           Recordatorios.probar().then((r) => {
             h.pintar();
+            // El motivo exacto del rechazo (p. ej. «403 {"reason":"BadJwtToken"}») ayuda a saber qué falla.
+            if (r.startsWith('no-entregado:')) { h.tostada(`No se ha podido entregar el aviso (${r.slice(13).trim()}).`); return; }
             h.tostada({
               enviado: 'Aviso de prueba enviado: debería llegarte en unos segundos.',
               'no-entregado': 'El servicio de avisos no ha podido entregarlo. Prueba otra vez en un rato.',

@@ -106,9 +106,20 @@ async function enviar(env, s, datos) {
         Topic: 'recordatorios',      // uno nuevo sustituye al que aún no se hubiera entregado
       },
     });
+    if (r.status >= 300) {
+      // Apple y Google explican el rechazo en el cuerpo (p. ej. {"reason":"BadJwtToken"}): se apunta para verlo
+      // con «npx wrangler tail» y se devuelve en «Probar aviso».
+      ultimoMotivo = `${r.status} ${(await r.text()).slice(0, 200)}`;
+      console.log(`Aviso rechazado por ${new URL(s.endpoint).host}: ${ultimoMotivo}`);
+    }
     return r.status;
-  } catch (error) { console.error('Aviso no enviado:', error.message); return 0; }
+  } catch (error) {
+    ultimoMotivo = `error: ${error.message}`;
+    console.error('Aviso no enviado:', error.message);
+    return 0;
+  }
 }
+let ultimoMotivo = '';
 
 async function mandar(env, suscripciones, datos) {
   const codigos = await Promise.all(suscripciones.map((s) => enviar(env, s, datos)));
@@ -203,8 +214,10 @@ export async function atender(peticion, env) {
       const s = await env.DB.prepare('SELECT endpoint, p256dh, auth FROM suscripciones WHERE endpoint = ? AND espacio = ?')
         .bind(String(datos.endpoint || ''), espacio).first();
       if (!s) return json({ error: 'Este dispositivo no tiene los avisos activados' }, 404);
+      ultimoMotivo = '';
       const [codigo] = await mandar(env, [s], { tipo: 'prueba', titulo: 'Aviso de prueba', cuerpo: 'Así te llegarán los recordatorios, aunque la app esté cerrada.' });
-      return json({ entregado: codigo >= 200 && codigo < 300, codigo });
+      const entregado = codigo >= 200 && codigo < 300;
+      return json({ entregado, codigo, ...(entregado ? {} : { motivo: ultimoMotivo }) });
     }
   } catch (error) {
     return json({ error: String(error.message || error) }, 400);

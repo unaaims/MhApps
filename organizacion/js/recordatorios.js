@@ -157,7 +157,8 @@ const Recordatorios = (() => {
       const r = await pedirAvisos('probar', { method: 'POST', body: JSON.stringify({ endpoint }) });
       if (r.status === 404) { try { localStorage.removeItem(CLAVE_PUSH); } catch { /* nada */ } return 'sin-push'; }
       if (!r.ok) return 'error';
-      return (await r.json()).entregado ? 'enviado' : 'no-entregado';
+      const d = await r.json();
+      return d.entregado ? 'enviado' : `no-entregado${d.motivo ? `: ${d.motivo}` : d.codigo !== undefined ? `: ${d.codigo}` : ''}`;
     } catch { return 'sin-pc'; }
   }
 
