@@ -51,6 +51,10 @@ APPS = {
 ACTIVAS = list(APPS)   # las que se sirven en esta ejecución (opción --apps)
 
 DATOS = RAIZ / "datos"
+# Nombres con los que se puede llamar a este servidor (cabecera Host). Sin esta lista, una web cualquiera podría
+# usar «DNS rebinding»: hace que SU dominio apunte a 127.0.0.1 y, como para el navegador sigue siendo su propia web,
+# leería y cambiaría tus datos como si fuera este PC. main() añade el nombre .local y la IP con --red.
+HOSTS_VALIDOS = {"localhost", "127.0.0.1", "[::1]"}
 CLAVE = None         # clave exigida a los dispositivos que no son este PC (solo con --red)
 MODO_PRUEBAS = False
 
@@ -139,7 +143,14 @@ ALMACENES = {app: Almacen(app) for app in APPS}
 # datos/cuentas/cuentas.json   {"secreto": …, "usuarios": {usuario: {sal, iteraciones, verificador, sal_servidor,
 #                               resumen, creada, sesiones: [sha256 de cada sesión]}}}
 # datos/cuentas/<usuario>/<app>.json   igual que datos/<app>.json, pero el «estado» es un sobre cifrado {iv, datos}
-USUARIO_VALIDO = re.compile(r"^[a-z0-9._-]{3,32}$")
+# Empieza y acaba en letra o número: Windows quita el punto final de los nombres de carpeta, y «unai.» acabaría
+# en la carpeta de «unai». Por lo mismo se prohíben los nombres reservados de Windows (con, nul, aux…).
+USUARIO_VALIDO = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{1,30}[a-z0-9])$")
+RESERVADOS_WINDOWS = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)")
+
+
+def usuario_valido(usuario):
+    return bool(USUARIO_VALIDO.fullmatch(usuario)) and not RESERVADOS_WINDOWS.match(usuario)
 MAX_SESIONES = 20             # dispositivos con sesión abierta a la vez por cuenta
 MAX_FALLOS, VENTANA_FALLOS = 5, 60   # 5 contraseñas mal en 60 s bloquean ese usuario desde esa IP hasta que pase el minuto
 
@@ -221,7 +232,7 @@ class RegistroDeCuentas:
         return token
 
     def crear(self, usuario, sal, iteraciones, verificador, autenticador):
-        if not USUARIO_VALIDO.fullmatch(usuario):
+        if not usuario_valido(usuario):
             raise ValueError("Usuario no válido")
         b64(sal, 16)
         aut = b64(autenticador, 32)
@@ -341,6 +352,15 @@ class Manejador(SimpleHTTPRequestHandler):
         self.wfile.write(cuerpo)
         return True   # «atendida»: ver cuentas_escritura
 
+    def host_valido(self):
+        """La petición va dirigida a este PC por uno de sus nombres (ver HOSTS_VALIDOS), con cualquier puerto."""
+        host = (self.headers.get("Host") or "").strip().lower()
+        if host.startswith("["):
+            nombre = host[:host.find("]") + 1]
+        else:
+            nombre = host.rsplit(":", 1)[0]
+        return nombre in HOSTS_VALIDOS
+
     def autorizado(self):
         """Este PC entra siempre; los demás dispositivos necesitan la clave."""
         try:
@@ -371,6 +391,8 @@ class Manejador(SimpleHTTPRequestHandler):
         return None, ruta
 
     def do_GET(self):
+        if not self.host_valido():
+            return self.responder(421, {"error": "Dirección no permitida: abre la app con la dirección que muestra el servidor"})
         ruta = unquote(urlparse(self.path).path)
         app, resto = self.app_de(ruta)
         if app and resto.startswith("/api/"):
@@ -443,7 +465,7 @@ class Manejador(SimpleHTTPRequestHandler):
             print(f"  Cuenta nueva: {usuario}")
             return self.responder(201, {"token": token})
         if metodo == "POST" and resto == "/api/cuentas/sal":
-            if not USUARIO_VALIDO.fullmatch(usuario):
+            if not usuario_valido(usuario):
                 raise ValueError("Usuario no válido")
             return self.responder(200, CUENTAS.sal_de(usuario))
         if metodo == "POST" and resto == "/api/cuentas/entrar":
@@ -542,6 +564,8 @@ class Manejador(SimpleHTTPRequestHandler):
         cuerpo = self.leer_cuerpo()
         if cuerpo is None:
             return
+        if not self.host_valido():
+            return self.responder(421, {"error": "Dirección no permitida"})
         # La cabecera propia impide que otra web escriba aquí con un formulario.
         if self.headers.get("X-MVO") != "1":
             return self.responder(403, {"error": "Petición no permitida"})
@@ -581,6 +605,10 @@ class Manejador(SimpleHTTPRequestHandler):
         except OSError as e:
             return self.responder(500, {"error": f"No se pudo guardar en el disco: {e}"})
         return self.responder(404, {"error": "No existe"})
+
+    def do_HEAD(self):
+        # El HEAD de serie se saltaría los filtros de do_GET (y diría si existe, p. ej., datos/organizacion.json).
+        self.send_error(405)
 
     def do_POST(self):
         self.escritura("POST")
@@ -734,10 +762,13 @@ def main():
     p.add_argument("--datos", help="Carpeta donde se guardan los datos de las apps (por defecto, datos/)")
     p.add_argument("--pruebas", action="store_true", help="Solo para las pruebas automáticas: permite vaciar los datos")
     p.add_argument("--interfaz", default="0.0.0.0", help=argparse.SUPPRESS)   # las pruebas usan 127.0.0.1
+    p.add_argument("--permitir-host", action="append", default=[], metavar="NOMBRE",
+                   help="Otro nombre o IP con el que abres la app (además de localhost y, con --red, el del PC)")
     a = p.parse_args()
 
     if a.datos:
         DATOS = Path(a.datos).expanduser().resolve()
+    HOSTS_VALIDOS.update(h.strip().lower() for h in a.permitir_host if h.strip())
     MODO_PRUEBAS = a.pruebas
     ACTIVAS = [x.strip().lower() for x in a.apps.split(",") if x.strip()]
     if not ACTIVAS or any(x not in APPS for x in ACTIVAS):
@@ -763,6 +794,7 @@ def main():
         CLAVE = clave_de_acceso()
         ip = ip_local()
         nombre = f"{socket.gethostname().lower()}.local"
+        HOSTS_VALIDOS.update([nombre] + ([ip] if ip else []))
         certs = None
         try:
             certs = certificados.preparar(DATOS / "certificados", ["localhost", nombre], ["127.0.0.1"] + ([ip] if ip else []))
