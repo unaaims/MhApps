@@ -18,8 +18,10 @@ const Datos = (() => {
   // ----- Vocabularios -----
   const TIPOS_ENTRENO = { fuerza: 'Fuerza', cardio: 'Cardio', movilidad: 'Movilidad', deporte: 'Deporte' };
   const MOMENTOS = { desayuno: 'Desayuno', comida: 'Comida', cena: 'Cena', snack: 'Tentempié' };
+  // Tipos de Documentos en MhFitness (la carpeta es la misma pantalla que en MhVida, ver comun/js/documentos.js).
+  const TIPOS_DOC = { rutina: 'Rutina', dieta: 'Dieta', analitica: 'Analítica', revision: 'Revisión médica', nota: 'Nota', otro: 'Otro' };
 
-  const COLECCIONES = ['entrenos', 'rutinas', 'comidas', 'pesos', 'recetas', 'dietaRegistro', 'dietaPruebas', 'dietaAlimentos', 'dietaDias', 'dietaComidas'];
+  const COLECCIONES = ['entrenos', 'rutinas', 'comidas', 'pesos', 'recetas', 'dietaRegistro', 'dietaPruebas', 'dietaAlimentos', 'dietaDias', 'dietaComidas', 'documentos'];
   const OBJETOS = ['ajustes', 'objetivos', 'dietaObjetivos'];
   // Lo que es de esta app. Lo demás se descarta al cargar: así una copia de antes de separar las apps
   // (con tareas, gastos…) no mete datos de MhVida en esta.
@@ -109,5 +111,5 @@ const Datos = (() => {
     return estado;
   }
 
-  return { APP, CLAVE, TIPOS_ENTRENO, MOMENTOS, cargar, normalizar, restablecer, guardar: Almacen.guardar };
+  return { APP, CLAVE, TIPOS_ENTRENO, MOMENTOS, TIPOS_DOC, cargar, normalizar, restablecer, guardar: Almacen.guardar };
 })();

@@ -97,6 +97,10 @@ const Util = (() => {
   const euros = (importe) => (Number.isInteger(importe) ? fmtEurosEnteros : fmtEuros).format(importe);
   const numero = (n, decimales = 0) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: decimales, minimumFractionDigits: decimales }).format(n);
   const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+  // Tamaño de un archivo para leerlo de un vistazo: «820 KB», «2,4 MB».
+  const tamano = (bytes) => (bytes < 1024 ? `${bytes} B`
+    : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB`
+      : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
   const limitar = (n, min = 0, max = 1) => Math.max(min, Math.min(max, n || 0));
 
   // ----- Texto -----
@@ -133,6 +137,6 @@ const Util = (() => {
     escapar, nuevoId, zonaValida, zonaDelNavegador, zonasDisponibles, ahoraEn,
     sumarDias, diasEntre, inicioSemana, mesDe, sumarMeses, diasDelMes, proximoDia,
     fechaLarga, fechaCompleta, fechaCorta, nombreMes, relativa, plazo, saludo,
-    euros, numero, plural, limitar, normalizar, detectarVencimiento, conEjemplo,
+    euros, numero, plural, tamano, limitar, normalizar, detectarVencimiento, conEjemplo,
   };
 })();

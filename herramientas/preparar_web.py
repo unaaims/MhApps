@@ -1,7 +1,7 @@
 """Prepara la versión web de las dos apps (la que se publica en GitHub Pages) en una carpeta aparte.
 
 La versión web no tiene servidor: cada móvil u ordenador guarda sus datos solo en su navegador,
-sin sincronización ni Obsidian. A cambio, se instala desde un enlace https en iPhone y Android sin PC.
+sin sincronización. A cambio, se instala desde un enlace https en iPhone y Android sin PC.
 
 Qué hace:
   - copia comun/, organizacion/ y fitness/ (nada más: ni servidor.py, ni herramientas/, ni pruebas/, ni datos/);

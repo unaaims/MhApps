@@ -38,7 +38,7 @@ const UI = (() => {
     repetir: '<path d="M4 11a8 8 0 0 1 14-4l2 2M20 13a8 8 0 0 1-14 4l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/>',
     entreno: '<path d="M4 9v6M8 6v12M16 6v12M20 9v6M8 12h8"/>',
     comida: '<path d="M6 3v8M4 3v4a2 2 0 0 0 4 0V3M6 11v10M18 21V3c-2 2-3 5-3 9h3"/>',
-    obsidian: '<path d="M12 3l7 5-2 11-5 2-5-2L5 8z"/><path d="M12 3v18M5 8l7 4 7-4"/>',
+    adjuntar: '<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>',
     externo: '<path d="M14 5h5v5M19 5l-8 8"/><path d="M18 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4"/>',
     viaje: '<path d="M21 3L3 10.5l7 2.5 2.5 7z"/><path d="M10 13l4-4"/>',
     peso: '<path d="M5 6h14l1 14H4z"/><path d="M12 10v3"/><path d="M9 6a3 3 0 0 1 6 0"/>',

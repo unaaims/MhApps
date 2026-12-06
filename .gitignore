@@ -22,9 +22,6 @@ anthropic.txt
 clave.txt
 
 # --- Restos que generan las pruebas --------------------------
-# Notas que las pruebas crean en la bóveda de prueba
-pruebas/boveda-de-prueba/inbox/*
-!pruebas/boveda-de-prueba/inbox/.gitkeep
 # Datos que el servidor de pruebas reescribe en cada ejecución
 pruebas/datos-de-prueba/
 # Informes de Playwright

@@ -154,8 +154,8 @@ main.cambio { animation: fundido .16s ease-out; }
 .cabecera-acciones { display: flex; gap: 8px; flex: none; }
 @media (min-width: 900px) { .cabecera h1 { font-size: 2rem; } }
 @media (max-width: 519px) {
-  .boton-anadir { width: 44px; padding: 0; }
-  .boton-anadir span { display: none; }
+  .boton-anadir, #btn-adjuntar { width: 44px; padding: 0; }
+  .boton-anadir span, #btn-adjuntar span { display: none; }
 }
 .enlace-nombre {
   background: none; border: 0; padding: 0; min-height: 32px; color: var(--acento);
@@ -317,7 +317,9 @@ main.cambio { animation: fundido .16s ease-out; }
 .fila-barra .fila-meta { margin-top: 8px; }
 .fila-sugerencia .fila-titulo { font-weight: 500; color: var(--texto-2); }
 .fila-doc { align-items: flex-start; padding: 12px 0; }
-.doc-copia { white-space: nowrap; }
+.doc-clase, .doc-fuera { white-space: nowrap; }
+.doc-fuera { color: var(--aviso); }
+.doc-donde { margin: 4px 0 6px; }
 .fila-extracto { margin-top: 6px; font-size: .88rem; color: var(--texto-2); overflow-wrap: anywhere; }
 mark { background: color-mix(in srgb, var(--aviso) 28%, transparent); color: var(--texto); border-radius: 4px; padding: 0 2px; }
 
@@ -518,10 +520,6 @@ details.completadas summary {
 .buscador svg { width: 20px; height: 20px; flex: none; color: var(--texto-2); }
 .buscador input { flex: 1; min-width: 0; min-height: 52px; border: 0; background: transparent; outline: none; font-size: 1.02rem; }
 .ejemplos { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 14px; }
-.conexion { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 40px; margin-bottom: 10px; font-size: .88rem; color: var(--texto-2); }
-.conexion code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; padding: 1px 6px; border-radius: 6px; background: var(--superficie-2); color: var(--texto); }
-.punto { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--texto-2); }
-.punto-ok { background: var(--ok); }
 .respuesta {
   padding: 14px 16px; margin-bottom: 14px; border-radius: 16px;
   background: var(--acento-suave); border: 1px solid color-mix(in srgb, var(--acento) 25%, transparent);
@@ -938,6 +936,12 @@ body.con-ia main { padding-top: calc(68px + env(safe-area-inset-top)); }
 /* Documento completo: texto con saltos de línea, enlaces pulsables y sin desbordar en el móvil. */
 .doc-texto { line-height: 1.55; overflow-wrap: anywhere; }
 .doc-texto a { color: var(--acento); text-decoration: underline; }
+/* Ficha de un archivo adjunto: nombre, tamaño y, si es una foto, la foto. */
+.doc-ficha { margin: 4px 0 12px; overflow-wrap: anywhere; line-height: 1.45; }
+.doc-vista img { display: block; max-width: 100%; max-height: 50vh; margin: 0 auto 12px; border-radius: 12px; object-fit: contain; }
+.aviso-doc { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; font-size: .92rem;
+  background: color-mix(in srgb, var(--aviso) 14%, transparent); border: 1px solid color-mix(in srgb, var(--aviso) 30%, transparent); }
+.doc-adjunto { overflow-wrap: anywhere; }
 .doc-titulo { flex: 0 1 auto; min-width: 0; max-width: 100%; width: auto; padding: 0; text-align: left; white-space: normal; line-height: inherit; font-weight: inherit; }
 
 /* ===== Dietas ===== */

@@ -77,6 +77,21 @@ const Cuentas = (() => {
     return deTexto.decode(plano);
   }
 
+  // Lo mismo para binario (los archivos de Documentos, ver archivos.js): IV de 12 bytes + texto cifrado, en un solo ArrayBuffer.
+  async function cifrarBytes(bytes, k = clave) {
+    const iv = aleatorio(12);
+    const datos = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, bytes));
+    const todo = new Uint8Array(12 + datos.length);
+    todo.set(iv);
+    todo.set(datos, 12);
+    return todo.buffer;
+  }
+
+  async function descifrarBytes(buffer, k = clave) {
+    const todo = new Uint8Array(buffer);
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: todo.slice(0, 12) }, k, todo.slice(12));
+  }
+
   async function comprobar(registro, k) {
     try { return (await descifrar(registro.verificador, k)) === TEXTO_VERIFICADOR; } catch { return false; }
   }
@@ -224,6 +239,8 @@ const Cuentas = (() => {
         localStorage.removeItem(claveInvitado('estado', a));
         localStorage.removeItem(claveInvitado('sincro', a));
       }
+      // Los archivos adjuntos de Documentos (IndexedDB, ver archivos.js) también pasan a la cuenta, ya cifrados.
+      if (typeof Archivos !== 'undefined') await Archivos.llevarACuenta(usuario, (bytes) => cifrarBytes(bytes, k)).catch(() => {});
     }
     await iniciar(registro, k, recordar);
   }
@@ -299,6 +316,7 @@ const Cuentas = (() => {
     const u = cuenta.usuario;
     await salir();
     for (const a of APPS) for (const n of ['estado', 'sincro']) localStorage.removeItem(claveDe(n, u, a));
+    if (typeof Archivos !== 'undefined') await Archivos.borrarCuenta(u).catch(() => {});   // y sus archivos adjuntos
     const l = lista();
     delete l[u];
     guardarLista(l);
@@ -459,7 +477,7 @@ const Cuentas = (() => {
 
   return {
     preparar, pantallaDeAcceso, leer, escribir, cambioEnOtraPestana,
-    rutaDatos, cabeceras, sellar, abrirSobre,
+    rutaDatos, cabeceras, sellar, abrirSobre, cifrarBytes, descifrarBytes,
     crear, entrar, salir, seguirSinCuenta, quitarDeEsteDispositivo, exportar, importar,
     disponibles,
     get usuario() { return cuenta ? cuenta.usuario : ''; },

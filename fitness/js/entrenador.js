@@ -9,7 +9,7 @@ const Entrenador = (() => {
   const MAX_CHARLAS = 30;                         // conversaciones en el historial (se van las más antiguas)
   const e = (t) => Util.escapar(String(t));
 
-  // La clave de la API vive solo en este dispositivo (nunca en los datos que se sincronizan ni en la bóveda).
+  // La clave de la API vive solo en este dispositivo (nunca en los datos que se sincronizan).
   // Con ella el móvil habla directamente con Anthropic: funciona en el gimnasio, sin el PC y sin la wifi de casa.
   const CLAVE_LOCAL = 'mvo:entrenador:clave';
   const MODELO = 'claude-sonnet-5-5';

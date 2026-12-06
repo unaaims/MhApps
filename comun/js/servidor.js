@@ -1,4 +1,4 @@
-// Acceso al servidor local (servidor.py). Sin servidor no hay sincronización ni Obsidian, y la app
+// Acceso al servidor local (servidor.py). Sin servidor no hay sincronización, y la app
 // trabaja solo con los datos de este navegador. Pasa en dos casos:
 //   - archivo abierto con doble clic (file://);
 //   - versión web publicada (GitHub Pages): la página lleva <meta name="mvo-web">, que pone la

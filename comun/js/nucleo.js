@@ -260,6 +260,7 @@ const Nucleo = (() => {
         </form>`;
       if (!dialogo.open) dialogo.showModal();
       dialogo.querySelector('input:not([type="radio"]), select, textarea')?.focus();
+      def.alAbrir?.(d, ctx, dialogo);   // lo que se rellena después (p. ej. la vista previa de una foto de Documentos)
     }
 
     function cerrarDialogo() {
@@ -338,9 +339,14 @@ const Nucleo = (() => {
       setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
     }
 
-    function exportar() {
-      descargar(estado, `${config.nombreCopia}-${contexto().hoy}.json`);
-      tostada('Datos descargados.');
+    // La copia lleva también los archivos adjuntos de Documentos (que no están en el estado, ver archivos.js).
+    const conArchivos = () => typeof Archivos !== 'undefined' && Array.isArray(estado.documentos);
+
+    async function exportar() {
+      const archivos = conArchivos() ? await Archivos.paraCopia(estado.documentos).catch(() => ({})) : {};
+      const n = Object.keys(archivos).length;
+      descargar(n ? { ...estado, archivos } : estado, `${config.nombreCopia}-${contexto().hoy}.json`);
+      tostada(n ? `Datos descargados, con ${Util.plural(n, 'archivo', 'archivos')}.` : 'Datos descargados.');
     }
 
     // ----- Cuenta -----
@@ -406,6 +412,11 @@ const Nucleo = (() => {
         return tostada(`Ese archivo no son datos de ${TITULOS[INICIO]}.`);
       }
       if (!confirm('Se sustituirán todos los datos actuales por los del archivo. ¿Continuar?')) return;
+      if (typeof Archivos !== 'undefined' && Array.isArray(nuevo.documentos)) {
+        // Primero los archivos que trae la copia; después se quitan los que ya no tiene ningún documento.
+        await Archivos.desdeCopia(leido.archivos).catch(() => 0);
+        await Archivos.limpiar(nuevo.documentos).catch(() => 0);
+      }
       estado = nuevo;
       delete estado.ajustes.porEmpezar;   // restaurar desde la bienvenida también cuenta como empezar
       borrado = null;
@@ -575,6 +586,15 @@ const Nucleo = (() => {
         aplicarVersionNueva();
       });
       document.addEventListener('visibilitychange', () => { if (!document.hidden) aplicarVersionNueva(); });
+    }
+
+    // Qué archivos adjuntos de Documentos hay en este dispositivo (IndexedDB es asíncrono: se repinta al saberlo).
+    // De paso se borran los de documentos que ya no existen: borrados aquí antes de recargar, o en otro dispositivo.
+    if (conArchivos()) {
+      Archivos.iniciar()
+        .then(() => Archivos.limpiar(estado.documentos))
+        .catch(() => {})
+        .then(() => { if (estado.documentos.some((d) => d.archivo)) repintarSinMolestar(); });   // sin archivos no cambia nada
     }
 
     gancho('alArrancar', h);

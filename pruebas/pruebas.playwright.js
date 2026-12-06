@@ -1,9 +1,8 @@
 // Pruebas de extremo a extremo de MhVida (/organizacion/) y MhFitness (/fitness/). Necesitan las apps servidas
-// en http://localhost:5174 con la bóveda de prueba:
-//     python servidor.py --puerto 5174 --pruebas --boveda pruebas/boveda-de-prueba --datos pruebas/datos-de-prueba
-// Así las pruebas nunca tocan tu bóveda ni tus datos reales. Cada prueba borra al acabar las notas que deja en
-// pruebas/boveda-de-prueba/inbox/ (y el servidor, al arrancar con --pruebas, las que quedaran de una ejecución
-// cortada). Los datos van a pruebas/datos-de-prueba/, que se vacían al empezar cada prueba.
+// en http://localhost:5174 con datos de prueba:
+//     python servidor.py --puerto 5174 --pruebas --datos pruebas/datos-de-prueba
+// Así las pruebas nunca tocan tus datos reales: van a pruebas/datos-de-prueba/, que se vacían al empezar cada prueba.
+// Los archivos adjuntos de Documentos viven en el navegador (IndexedDB) de cada contexto de prueba, no en el PC.
 // Es una función para el servidor MCP de Playwright (browser_run_code con "filename"),
 // pero sirve igual en un script propio: `await pruebas(page)`.
 async (page) => {
@@ -31,13 +30,10 @@ async (page) => {
   await page.addInitScript(() => { try { Object.defineProperty(navigator, 'serviceWorker', { get: () => undefined, configurable: true }); } catch { /* ya estaba hecho en una ejecución anterior */ } });
   await page.context().route('**/*', (route) => route.continue()); // sin caché
 
-  // Deja la bóveda de prueba como estaba: el servidor de pruebas borra las notas de inbox/.
-  const limpiarBoveda = () => page.request.delete(RAIZ + 'organizacion/api/boveda/notas', { headers: { 'X-MVO': '1' } });
   const prueba = async (nombre, fn) => {
     usar(DE_FITNESS.test(nombre) ? 'fitness' : 'organizacion');
     try { await fn(); resultados.push(`OK    ${nombre}`); }
     catch (e) { resultados.push(`FALLO ${nombre}: ${String(e.message || e).split('\n')[0]}`); }
-    finally { await limpiarBoveda().catch(() => {}); }   // también si la prueba falla a medias
   };
   const igual = (real, esperado, que) => { if (real !== esperado) throw new Error(`${que}: esperaba ${JSON.stringify(esperado)}, hay ${JSON.stringify(real)}`); };
   const cierto = (valor, que) => { if (!valor) throw new Error(que); };
@@ -49,7 +45,7 @@ async (page) => {
     // Se abre un archivo del mismo sitio que no arranca la app: así la página anterior no alcanza a subir
     // sus datos al servidor mientras se vacía todo.
     await page.goto(URL + 'manifest.webmanifest');
-    await page.evaluate(() => localStorage.clear());
+    await page.evaluate(() => { localStorage.clear(); indexedDB.deleteDatabase('mvo-archivos'); });
     for (const app of ['organizacion', 'fitness'])   // vacía los datos del servidor de pruebas (de las dos apps)
       await page.request.delete(RAIZ + app + '/api/datos', { headers: { 'X-MVO': '1' } });
     await page.goto(URL + ruta);
@@ -1082,108 +1078,137 @@ async (page) => {
     cierto((await page.textContent('#tostada')).includes('14 de marzo de 2031'), 'el aviso no menciona la fecha detectada');
     const doc = await page.evaluate(() => JSON.parse(localStorage.getItem(Datos.CLAVE)).documentos.find((d) => d.titulo === 'Seguro del hogar'));
     igual(doc.vence, '2031-03-14', 'fecha detectada');
-    // Al borrarlo en la app, su copia de Obsidian se conserva y pasa a verse como nota de la bóveda.
-    await page.waitForSelector('li.fila-doc:has-text("Seguro del hogar") >> text=En Obsidian', { timeout: 10000 });
+    // Un documento escrito en la app se ve entero y se descarga como .txt.
+    await page.click('li.fila-doc:has-text("Seguro del hogar") .doc-titulo');
+    cierto((await page.textContent('#dialogo .doc-texto')).includes('daños por agua'), 'la vista no enseña el texto');
+    const [txt] = await Promise.all([page.waitForEvent('download'), page.click('#doc-ver-descargar')]);
+    igual(txt.suggestedFilename(), 'seguro-del-hogar.txt', 'nombre del .txt');
+    await page.keyboard.press('Escape');
     await page.click('li.fila-doc:has-text("Seguro del hogar") .borrar');
-    cierto((await page.textContent('#tostada')).includes('La copia de Obsidian se conserva'), 'el aviso no dice que la copia se conserva');
-    cierto(!(await page.isVisible('li.fila-doc:not(.fila-obsidian):has-text("Seguro del hogar")')), 'no se borró el documento de la app');
-    cierto(await page.isVisible('li.fila-obsidian:has-text("Seguro del hogar")'), 'la copia de Obsidian no se ve tras borrar');
+    cierto(!(await page.isVisible('li.fila-doc:has-text("Seguro del hogar")')), 'no se borró el documento');
+    igual(await page.$$eval('#doc-conexion, .fila-obsidian', (n) => n.length), 0, 'queda rastro de Obsidian');
   });
 
-  // ---------- Obsidian ----------
-  await prueba('Obsidian: la bóveda se lee, se busca por texto y por etiqueta, y excluye plantillas', async () => {
+  // ---------- Documentos: archivos adjuntos ----------
+  // Archivos de prueba: un PDF mínimo, un Word (solo los bytes del principio de un .docx: para la app es un archivo
+  // cualquiera) y un .txt con una fecha de vencimiento.
+  const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
+  const WORD = Buffer.from('PK\u0003\u0004 contenido de prueba de un documento de Word');
+  const TXT = Buffer.from('Garantía de la lavadora. Válida hasta el 14/03/2031. Guardar el ticket.');
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const archivosDePrueba = [
+    { name: 'Póliza hogar.pdf', mimeType: 'application/pdf', buffer: PDF },
+    { name: 'Contrato alquiler.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: WORD },
+    { name: 'garantia-lavadora.txt', mimeType: 'text/plain', buffer: TXT },
+  ];
+  // Claves de los archivos guardados en IndexedDB en una página (ámbito|app|id).
+  const clavesArchivos = (p = page) => p.evaluate(() => new Promise((ok) => {
+    const r = indexedDB.open('mvo-archivos', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('archivos');
+    r.onsuccess = () => { const q = r.result.transaction('archivos').objectStore('archivos').getAllKeys(); q.onsuccess = () => { r.result.close(); ok(q.result); }; };
+  }));
+  const contenidoDe = async (descarga) => {
+    const trozos = [];
+    for await (const t of await descarga.createReadStream()) trozos.push(t);
+    return Buffer.concat(trozos);
+  };
+
+  await prueba('Documentos: adjuntar PDF, Word y .txt; se buscan, se abren directamente y siguen ahí al recargar', async () => {
     await reiniciar('#/documentos');
-    await page.waitForSelector('.punto-ok');
-    cierto((await page.textContent('#doc-conexion')).includes('conectado'), 'el estado no indica que Obsidian está conectado');
-    const todo = await page.textContent('#doc-resultados');
-    cierto(todo.includes('Reforma de la cocina') && todo.includes('Idea: huerto urbano'), 'faltan notas de la bóveda');
-    cierto(!todo.includes('Plantilla secreta') && !todo.includes('Instrucciones internas'), 'aparecen archivos excluidos');
-    await page.fill('#doc-buscar', 'tomateras');
-    igual(await page.$$eval('.fila-obsidian', (n) => n.length), 1, 'resultados para «tomateras»');
-    cierto((await page.getAttribute('.fila-obsidian a', 'href')).startsWith('obsidian://open?vault=boveda-de-prueba&file=ideas%2Fidea-huerto-urbano'), 'enlace a Obsidian');
-    cierto((await page.textContent('.fila-obsidian .fila-extracto')).includes('la reforma'), 'los enlaces [[...]] no se muestran como texto');
-    await page.fill('#doc-buscar', 'proyecto');
-    cierto((await page.textContent('#doc-resultados')).includes('Reforma de la cocina'), 'no encuentra por etiqueta');
-    igual(await page.$$eval('.fila-obsidian [data-accion="borrar"], .fila-obsidian [data-accion="editar"]', (n) => n.length), 0, 'las notas de Obsidian no se editan ni borran desde la app');
-  });
-
-  await prueba('Obsidian: todo documento guardado en la app se copia solo a la bóveda, una vez y sin repetirse', async () => {
-    const titulo = `Prueba pasaporte ${Date.now()}`;
-    const vence = await page.evaluate(() => { const d = new Date(Date.now() + 2 * 864e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); });
+    cierto(await page.isVisible('#btn-adjuntar'), 'falta el botón de adjuntar');
+    await page.setInputFiles('#doc-archivos', archivosDePrueba);
+    await page.waitForSelector('#tostada:has-text("3 archivos añadidos")');
+    igual(await page.$$eval('li.fila-archivo', (n) => n.length), 3, 'filas de archivos');
+    cierto((await page.textContent('li.fila-archivo:has-text("Póliza hogar")')).includes('PDF'), 'no dice que es un PDF');
+    cierto((await page.textContent('li.fila-archivo:has-text("Contrato alquiler")')).includes('Word'), 'no dice que es un Word');
+    // En el estado solo va la ficha; el contenido está en IndexedDB.
+    const estado = await page.evaluate(() => localStorage.getItem(Datos.CLAVE));
+    cierto(!estado.includes('%PDF') && !estado.includes('contenido de prueba'), 'el contenido de los archivos va en el estado');
+    const pdf = await page.evaluate(() => MVOEstado().documentos.find((d) => d.archivo && d.archivo.nombre === 'Póliza hogar.pdf'));
+    igual(pdf.archivo.mime, 'application/pdf', 'tipo del PDF');
+    igual(pdf.archivo.tamano, PDF.length, 'tamaño del PDF');
+    igual((await clavesArchivos()).filter((k) => k.startsWith('invitado|organizacion|')).length, 3, 'archivos en IndexedDB');
+    // El .txt se busca por lo que dice y se le detecta el vencimiento.
+    const txt = await page.evaluate(() => MVOEstado().documentos.find((d) => d.archivo && d.archivo.nombre.endsWith('.txt')));
+    igual(txt.vence, '2031-03-14', 'vencimiento del .txt');
+    await page.fill('#doc-buscar', 'lavadora ticket');
+    igual(await page.$$eval('.fila-doc', (n) => n.length), 1, 'búsqueda por el texto del .txt');
+    await page.fill('#doc-buscar', 'pdf');
+    cierto((await page.textContent('#doc-resultados')).includes('Póliza hogar'), 'no se busca por la clase de archivo');
     await page.fill('#doc-buscar', '');
-    await page.click('#btn-anadir');
-    igual(await page.$$eval('#c-destino', (n) => n.length), 0, 'ya no se elige destino');
-    await page.fill('#c-titulo', titulo);
-    await page.fill('#c-vence', vence);
-    await page.fill('#c-texto', 'Renovar antes del viaje.');
+    // Abrir: el PDF se abre en una pestaña; el Word se descarga y lo abre Word (o la vista previa del móvil).
+    await page.evaluate(() => { const abrir = window.open; window.abiertos = []; window.open = (u, ...r) => { window.abiertos.push(u); return abrir.call(window, u, ...r); }; });
+    const [pestana] = await Promise.all([page.waitForEvent('popup'), page.click(`#abrir-${pdf.id}`)]);
+    const enPestana = await page.evaluate(async () => { const u = window.abiertos[0]; return { u, n: u.startsWith('blob:') ? (await (await fetch(u)).arrayBuffer()).byteLength : 0 }; });
+    cierto(enPestana.u.startsWith('blob:'), `el PDF no se abre en una pestaña (${enPestana.u})`);
+    igual(enPestana.n, PDF.length, 'lo que se abre no es el PDF');
+    await pestana.close();
+    const word = await page.evaluate(() => MVOEstado().documentos.find((d) => d.archivo && d.archivo.nombre.endsWith('.docx')));
+    const [descarga] = await Promise.all([page.waitForEvent('download'), page.click(`#abrir-${word.id}`)]);
+    igual(descarga.suggestedFilename(), 'Contrato alquiler.docx', 'nombre del Word');
+    igual((await contenidoDe(descarga)).equals(WORD), true, 'el Word descargado no es el mismo');
+    // La ficha se edita (título, tipo, vencimiento) sin perder el archivo.
+    await page.click(`#ed-documento-${word.id}`);
+    cierto((await page.textContent('#dialogo .doc-adjunto')).includes('Contrato alquiler.docx'), 'el formulario no dice qué archivo es');
+    await page.fill('#c-titulo', 'Contrato del piso');
+    await page.selectOption('#c-tipo', 'contrato');
     await guardar();
-    await page.waitForSelector(`li.fila-doc:has-text("${titulo}") >> text=En Obsidian`, { timeout: 10000 });
-    igual(await page.$$eval('li.fila-doc', (n, t) => n.filter((x) => x.textContent.includes(t)).length, titulo), 1, 'el documento no debe salir dos veces');
-    const doc = await page.evaluate((t) => JSON.parse(localStorage.getItem(Datos.CLAVE)).documentos.find((d) => d.titulo === t), titulo);
-    cierto(doc && /^inbox\/prueba-pasaporte-/.test(doc.obsidian), 'el documento no recuerda dónde está su copia');
-    const api = await (await page.request.get(URL + 'api/boveda/notas')).json();
-    const notas = api.notas.filter((n) => n.texto.includes(titulo));
-    igual(notas.length, 1, 'notas creadas en la bóveda');
-    cierto(notas[0].texto.includes(`vence: ${vence}`) && notas[0].texto.includes('[[mi-vida-organizada]]') && notas[0].texto.includes('#inbox'), 'la nota no sigue las convenciones');
-    cierto(!api.notas.some((n) => n.texto.includes('Póliza del seguro del coche')), 'se han copiado los documentos de ejemplo');
-
-    // Pedir la copia otra vez (otro dispositivo, un reintento) no crea otra nota.
-    const cab = { 'X-MVO': '1' };
-    const otra = await (await page.request.post(URL + 'api/boveda/notas', { headers: cab, data: { titulo, texto: 'x', idApp: doc.id } })).json();
-    igual(otra.ruta, doc.obsidian, 'misma nota al repetir');
-    igual((await (await page.request.get(URL + 'api/boveda/notas')).json()).notas.filter((n) => n.texto.includes(titulo)).length, 1, 'sigue habiendo una sola nota');
-
-    await page.goto(URL + '#/inicio');
-    await page.waitForSelector(`section[aria-labelledby="h-avisos"] >> text=${titulo}`);
-    igual(await page.$$eval('section[aria-labelledby="h-avisos"] .fila', (n, t) => n.filter((x) => x.textContent.includes(t)).length, titulo), 1, 'el aviso no debe salir dos veces');
+    await page.waitForSelector('li.fila-archivo:has-text("Contrato del piso")');
+    // Al recargar sigue todo, y se abre desde la ficha.
+    await page.reload();
+    await page.waitForSelector(`#abrir-${word.id}`);
+    await page.click(`#ver-${word.id}`);
+    const [otra] = await Promise.all([page.waitForEvent('download'), page.click('#doc-ver-descargar')]);
+    igual((await contenidoDe(otra)).equals(WORD), true, 'tras recargar el archivo no es el mismo');
+    await page.keyboard.press('Escape');
+    // Borrar: se puede deshacer; al recargar, el archivo de lo borrado desaparece también de IndexedDB.
+    await page.click(`li.fila-archivo:has-text("Contrato del piso") .borrar`);
+    await page.click('#tostada button');
+    await page.waitForSelector(`#abrir-${word.id}`);
+    await page.click(`li.fila-archivo:has-text("Contrato del piso") .borrar`);
+    await page.reload();
+    await page.waitForSelector(`#abrir-${pdf.id}`);
+    await page.waitForFunction(async () => (await new Promise((ok) => { const r = indexedDB.open('mvo-archivos', 1); r.onsuccess = () => { const q = r.result.transaction('archivos').objectStore('archivos').count(); q.onsuccess = () => { r.result.close(); ok(q.result); }; }; })) === 2);
   });
 
-  await prueba('Obsidian: lo guardado sin conexión se copia a la bóveda al volver a ver el PC', async () => {
-    const ctx = await nuevoContexto({ viewport: { width: 390, height: 844 } });
-    const movil = await ctx.newPage();
+  await prueba('Documentos: los archivos van en «Descargar datos» y vuelven con «Cargar datos»; otro dispositivo ve que le faltan', async () => {
+    await reiniciar('#/documentos');
+    await page.setInputFiles('#doc-archivos', archivosDePrueba.slice(0, 1));
+    await page.waitForSelector('li.fila-archivo');
+    await sincronizado();
+    const id = await page.evaluate(() => MVOEstado().documentos.find((d) => d.archivo).id);
+    // Otro dispositivo recibe la ficha (sincronizada) pero no el archivo, que solo está donde se adjuntó.
+    const ctx = await nuevoContexto({ acceptDownloads: true });
+    ctx.addInitScript(() => { window.confirm = () => true; });
+    const otro = await ctx.newPage();
     try {
-      await movil.addInitScript(() => { try { Object.defineProperty(navigator, 'serviceWorker', { get: () => undefined, configurable: true }); } catch { /* nada */ } });
-      await movil.goto(URL + '#/documentos');
-      await movil.waitForSelector('.punto-ok');
-      await sincronizado(movil);
-      await ctx.setOffline(true);
-      const titulo = `Factura fuera de casa ${Date.now()}`;
-      await movil.click('#btn-anadir');
-      await movil.fill('#c-titulo', titulo);
-      await movil.fill('#c-texto', 'Apuntada en la calle.');
-      await movil.click('#dialogo button[type="submit"]');
-      await movil.waitForSelector(`li.fila-doc:has-text("${titulo}") >> text=Pendiente de copiar a Obsidian`);
-      cierto(!(await (await page.request.get(URL + 'api/boveda/notas')).json()).notas.some((n) => n.texto.includes(titulo)), 'la nota se creó estando sin conexión');
-      await ctx.setOffline(false);
-      await movil.waitForSelector(`li.fila-doc:has-text("${titulo}") >> text=En Obsidian`, { timeout: 20000 });
-      const notas = (await (await page.request.get(URL + 'api/boveda/notas')).json()).notas.filter((n) => n.texto.includes(titulo));
-      igual(notas.length, 1, 'una nota en la bóveda');
-      cierto(notas[0].ruta.startsWith('inbox/factura-fuera-de-casa-'), 'la nota no está en inbox/');
-      // El PC recibe el documento ya marcado como copiado y no lo vuelve a copiar.
-      await page.goto(URL + '#/documentos');
-      await page.waitForSelector(`li.fila-doc:has-text("${titulo}") >> text=En Obsidian`, { timeout: 10000 });
-      await page.waitForTimeout(1500);
-      igual((await (await page.request.get(URL + 'api/boveda/notas')).json()).notas.filter((n) => n.texto.includes(titulo)).length, 1, 'el PC no la duplica');
+      await otro.goto(URL + '#/documentos');
+      await otro.waitForSelector('li.fila-archivo:has-text("Póliza hogar") >> text=En otro dispositivo');
+      igual(await otro.$$eval(`#abrir-${id}`, (n) => n.length), 0, 'ofrece abrir un archivo que no está');
+      await otro.click(`#ver-${id}`);
+      cierto((await otro.textContent('#dialogo')).includes('se adjuntó en otro dispositivo'), 'la ficha no explica dónde está el archivo');
+      await otro.keyboard.press('Escape');
+      // Copia con archivos en el primero...
+      await page.click('#btn-ajustes');
+      const [copia] = await Promise.all([page.waitForEvent('download'), page.click('#btn-descargar-datos')]);
+      const json = JSON.parse((await contenidoDe(copia)).toString('utf8'));
+      igual(Buffer.from(json.archivos[id], 'base64').equals(PDF), true, 'la copia no lleva el PDF');
+      await page.keyboard.press('Escape');
+      // ... y cargada en el otro: ya lo tiene y lo abre.
+      await otro.click('#btn-ajustes');
+      await otro.setInputFiles('#archivo-importar', await copia.path());
+      await otro.waitForSelector(`#abrir-${id}`);
+      await otro.click(`#ver-${id}`);
+      const [bajado] = await Promise.all([otro.waitForEvent('download'), otro.click('#doc-ver-descargar')]);
+      igual((await contenidoDe(bajado)).equals(PDF), true, 'el PDF cargado no es el mismo');
     } finally { await ctx.close(); }
   });
 
   await prueba('Servidor: rechaza escrituras sin la cabecera propia y no sirve su código ni archivos ocultos', async () => {
-    igual((await page.request.post(URL + 'api/boveda/notas', { data: { titulo: 'Intruso' } })).status(), 403, 'escritura sin cabecera');
-    igual((await page.request.post(URL + 'api/boveda/notas', { headers: { 'X-MVO': '1' }, data: { titulo: '   ' } })).status(), 400, 'título vacío');
+    igual((await page.request.put(URL + 'api/datos', { data: { base: 0, estado: { tareas: [] } } })).status(), 403, 'escritura sin cabecera');
     for (const base of [RAIZ, URL]) igual((await page.request.get(base + 'servidor.py')).status(), 404, 'servidor.py');
-    igual((await page.request.get(URL + 'pruebas/boveda-de-prueba/.obsidian/app.json')).status(), 404, 'archivo oculto');
-    const api = await (await page.request.get(URL + 'api/boveda/notas')).json();
-    cierto(!api.notas.some((n) => n.texto.includes('Intruso')), 'se creó una nota sin permiso');
-  });
-
-  await prueba('Pruebas: al acabar cada prueba, inbox/ de la bóveda de prueba queda vacío', async () => {
-    const cab = { 'X-MVO': '1' };
-    const { ruta } = await (await page.request.post(URL + 'api/boveda/notas', { headers: cab, data: { titulo: 'Nota que se borra sola' } })).json();
-    cierto(/^inbox\//.test(ruta), 'no se creó la nota');
-    igual((await (await limpiarBoveda()).json()).borradas >= 1, true, 'el servidor no borró la nota');
-    const enInbox = (await (await page.request.get(URL + 'api/boveda/notas')).json()).notas.filter((n) => n.ruta.startsWith('inbox/'));
-    igual(enInbox.length, 0, 'notas que siguen en inbox/');
-    igual((await page.request.delete(URL + 'api/boveda/notas')).status(), 403, 'borrar sin la cabecera propia');
+    igual((await page.request.get(RAIZ + '.git/config')).status(), 404, 'archivo oculto');
+    igual((await page.request.get(URL + 'api/boveda/notas')).status(), 404, 'la ruta de Obsidian sigue viva');
   });
 
   await prueba('Servidor: la versión de la caché de sw.js se calcula sola a partir de los archivos', async () => {
@@ -1216,7 +1241,6 @@ async (page) => {
     const fit = (await (await page.request.get(RAIZ + 'fitness/api/datos')).json()).estado;
     cierto(Array.isArray(vida.tareas) && !('entrenos' in vida) && !('recetas' in vida), 'MhVida guarda datos de MhFitness');
     cierto(Array.isArray(fit.entrenos) && !('tareas' in fit) && !('gastos' in fit), 'MhFitness guarda datos de MhVida');
-    igual((await page.request.get(RAIZ + 'fitness/api/boveda/notas')).status() === 200, false, 'MhFitness lee la bóveda de Obsidian');
     usar('organizacion');
   });
 
@@ -1700,7 +1724,7 @@ async (page) => {
     for (const ruta of ['finanzas', 'documentos']) cierto(!(await page.isVisible(`#sec-${ruta}`)), `la fila de ${ruta} sale en MhFitness`);
     cierto(/\d de \d entrenos/.test(await page.textContent('#sec-gimnasio')), 'Gimnasio no trae sus entrenos');
     cierto(/kcal hoy/.test(await page.textContent('#sec-comida')), 'Comida no trae sus kcal');
-    igual(await page.$$eval('#nav-lateral a', (n) => n.length), 3, 'MhFitness tiene tres apartados');
+    igual(await page.$$eval('#nav-lateral a', (n) => n.length), 4, 'MhFitness tiene cuatro apartados (con Documentos)');
     await page.click('#sec-comida');
     await page.waitForFunction(() => document.querySelector('h1').textContent.trim() === 'Comida');
   });
@@ -1787,6 +1811,83 @@ async (page) => {
     await page.click('#btn-dieta-restaurar');
     const tras = await page.evaluate(() => [MVOEstado().dietaComidas.find((c) => c.id === 'cm-lunes-1').items.length, MVOEstado().dietaAlimentos.length].join('|'));
     igual(tras, '4|20', 'desayuno y tabla restaurados');
+  });
+
+  await prueba('MhFitness: también tiene Documentos, con sus tipos, vista previa de fotos y archivos aparte de MhVida', async () => {
+    await reiniciar();
+    await page.click('.nav-lateral a[href="#/documentos"]');
+    await page.waitForSelector('h1:has-text("Documentos")');
+    await page.setInputFiles('#doc-archivos', [{ name: 'Rutina pierna.png', mimeType: 'image/png', buffer: PNG }]);
+    await page.waitForSelector('li.fila-archivo:has-text("Rutina pierna")');
+    const id = await page.evaluate(() => MVOEstado().documentos[0].id);
+    await page.click(`#ed-documento-${id}`);
+    cierto(await page.$('#c-tipo option[value="rutina"]'), 'faltan los tipos de MhFitness');
+    await page.selectOption('#c-tipo', 'rutina');
+    await guardar();
+    await page.click(`#ver-${id}`);
+    await page.waitForSelector('#doc-vista img');
+    await page.keyboard.press('Escape');
+    // Escribir un documento en la app, como una receta.
+    await page.click('#btn-anadir');
+    await page.fill('#c-titulo', 'Plan de pretemporada');
+    await page.fill('#c-texto', 'Tres días de fuerza y dos de carrera.');
+    await guardar();
+    await page.waitForSelector('li.fila-doc:has-text("Plan de pretemporada")');
+    igual((await clavesArchivos()).filter((k) => k.startsWith('invitado|fitness|')).length, 1, 'archivo de MhFitness en IndexedDB');
+    await sincronizado();
+    const fit = (await (await page.request.get(RAIZ + 'fitness/api/datos')).json()).estado;
+    igual(fit.documentos.length, 2, 'documentos de MhFitness en el PC');
+    const vida = (await (await page.request.get(RAIZ + 'organizacion/api/datos')).json()).estado;
+    cierto(!JSON.stringify(vida || {}).includes('Rutina pierna'), 'el documento de MhFitness aparece en MhVida');
+  });
+
+  await prueba('Cuentas: los archivos adjuntos de una cuenta se guardan cifrados y otra cuenta no los ve', async () => {
+    await borrarCuentas();
+    const a = await dispositivo();
+    try {
+      await a.p.goto(RAIZ + 'organizacion/');
+      await crearCuenta(a.p, 'prueba.archivos', 'clave-de-archivos');
+      await a.p.waitForSelector('#h-bienvenida');
+      await a.p.click('#btn-empezar');
+      await a.p.goto(RAIZ + 'organizacion/#/documentos');
+      await a.p.waitForSelector('#btn-adjuntar');
+      await a.p.setInputFiles('#doc-archivos', archivosDePrueba.slice(2));
+      await a.p.waitForSelector('li.fila-archivo');
+      const registro = await a.p.evaluate(() => new Promise((ok) => {
+        const r = indexedDB.open('mvo-archivos', 1);
+        r.onsuccess = () => {
+          const t = r.result.transaction('archivos').objectStore('archivos');
+          const q = t.getAllKeys();
+          q.onsuccess = () => { const g = t.get(q.result[0]); g.onsuccess = () => ok({ clave: q.result[0], cifrado: g.result.cifrado, texto: new TextDecoder().decode(g.result.datos) }); };
+        };
+      }));
+      cierto(registro.clave.startsWith('c:prueba.archivos|organizacion|'), `clave del archivo (${registro.clave})`);
+      cierto(registro.cifrado && !registro.texto.includes('lavadora'), 'el archivo de la cuenta está en claro');
+      // Se abre igual (se descifra al vuelo).
+      const id = await a.p.evaluate(() => MVOEstado().documentos[0].id);
+      await a.p.click(`#ver-${id}`);
+      const [d] = await Promise.all([a.p.waitForEvent('download'), a.p.click('#doc-ver-descargar')]);
+      igual((await contenidoDe(d)).equals(TXT), true, 'el archivo descifrado no es el mismo');
+      await a.p.keyboard.press('Escape');
+      // Otra cuenta en el mismo dispositivo no lo tiene.
+      await a.p.click('#btn-ajustes');
+      await a.p.click('#btn-cuenta-salir');
+      await crearCuenta(a.p, 'prueba.otra', 'otra-clave-larga');
+      await a.p.waitForSelector('#h-bienvenida');
+      await a.p.click('#btn-empezar');
+      await a.p.goto(RAIZ + 'organizacion/#/documentos');
+      await a.p.waitForSelector('#btn-adjuntar');
+      igual(await a.p.$$eval('li.fila-archivo', (n) => n.length), 0, 'otra cuenta ve los archivos');
+      // Quitar la primera cuenta del dispositivo borra también sus archivos.
+      await a.p.click('#btn-ajustes');
+      await a.p.click('#btn-cuenta-salir');
+      await entrarEn(a.p, 'prueba.archivos', 'clave-de-archivos');
+      await a.p.waitForSelector('li.fila-archivo');
+      await a.p.click('#btn-ajustes');
+      await a.p.click('#btn-cuenta-quitar');
+      await a.p.waitForSelector('#h-acceso');
+      igual((await clavesArchivos(a.p)).filter((k) => k.startsWith('c:prueba.archivos|')).length, 0, 'quedan archivos de la cuenta quitada');
+    } finally { await a.ctx.close(); }
   });
 
   await prueba('Sin errores en la consola', async () => igual(errores.join(' | '), '', 'errores'));

@@ -12,7 +12,7 @@ const ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest', '../comun/css/estilos.css', '../comun/css/fuentes/literata-normal.woff2',
   '../comun/css/fuentes/literata-cursiva.woff2', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png',
   '../comun/js/utilidades.js', '../comun/js/cuentas.js', 'js/datos.js', '../comun/js/servidor.js', '../comun/js/sincro.js', '../comun/js/calendario.js',
-  '../comun/js/ui.js', 'js/modulos/hoy.js', 'js/modulos/salud.js', 'js/modulos/entreno.js',
+  '../comun/js/archivos.js', '../comun/js/ui.js', '../comun/js/documentos.js', 'js/modulos/hoy.js', 'js/modulos/salud.js', 'js/modulos/entreno.js',
   'js/modulos/recetas.js', 'js/figuras.js', 'js/ejercicios.js', 'js/entrenador.js',
   '../comun/js/nucleo.js', 'js/app.js',
 ];
@@ -48,7 +48,7 @@ async function refrescar(peticion, guardada) {
 
 self.addEventListener('fetch', (ev) => {
   const url = new URL(ev.request.url);
-  // Los datos y la bóveda nunca se sirven desde aquí: siempre van al PC.
+  // Los datos nunca se sirven desde aquí: siempre van al PC.
   if (ev.request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
   // El manifiesto con la clave del dispositivo lo genera el servidor: no vale el guardado.
   if (url.pathname.endsWith('manifest.webmanifest') && url.search) return;

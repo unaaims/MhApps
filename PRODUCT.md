@@ -24,7 +24,6 @@ Un panel personal único cuyas secciones se alimentan entre sí: los pagos fijos
 
 - Se abre a diario, sobre todo para consultar; apuntar algo debe costar pocos toques.
 - Cinco secciones en la navegación, con estos nombres: **Inicio**, **Finanzas**, **Gimnasio**, **Comida** y **Documentos**. Lo que no cabe ahí va «escondido» dentro de una de ellas (Viajes, dentro de Finanzas; Entreno y Ejercicios, dentro de Gimnasio; Dietas, dentro de Comida). Salud se separó en Gimnasio y Comida el 2026-12-03.
-- El dueño mantiene además una bóveda de Obsidian como «cerebro» de notas, con sus propias convenciones en el `CLAUDE.md` de la bóveda. Documentos está conectado a ella.
 - La idea nació de un vídeo sobre organizar la vida con cuatro sistemas: panel de vida, asesor financiero, entrenador y segundo cerebro.
 
 ## Capabilities and Constraints
@@ -36,15 +35,11 @@ Hecho hoy:
 - **Viajes** (dentro de Finanzas, fuera de la navegación para no saturarla): presupuesto por viaje, gastos en cuatro conceptos con color propio (alojamiento, transportes, comida, compras), gráfico global repartido por conceptos y cuentas entre las personas del viaje: quién pagó cada gasto o si fue a medias, quién ha pagado más y cuánto se deben. Cada gasto puede repartirse solo entre quienes lo compartieron, a partes iguales o con importes distintos por persona, y los pagos entre personas se marcan como hechos para que las cuentas se recalculen (inspirado en el reparto de gastos de Tricount, sin copiar su código ni su marca).
 - **Comida:** objetivos de calorías y macros, comidas (con macros opcionales, barras de macros del día frente a su objetivo, «repetir ayer» y comidas habituales), posibles comidas, peso y acceso a Dietas.
 - **Gimnasio:** plan semanal y registro de entrenos. El entreno de fuerza se registra por ejercicio y serie (peso y repeticiones), con temporizador de descanso, copia de la última sesión, progreso por ejercicio y entrenamientos guardados (rutinas con día fijo de la semana que programan el plan semanal y se empiezan desde Gimnasio o desde el Inicio). «Constancia» enseña los días entrenados en la semana y en el mes, estilo BasicFit. La sesión es una pantalla escondida dentro de Gimnasio, como Viajes dentro de Finanzas. Una **biblioteca de 111 ejercicios** (buscador, filtros, ficha con dibujos originales de inicio y final, pasos y consejo) sirve para elegir qué añadir a la sesión; admite imágenes propias del usuario. Un **entrenador personal con IA** (botón redondo arriba a la derecha) resuelve dudas y alternativas sin inventar datos; funciona desde el móvil sin el PC con una clave gratuita de Gemini (o de Anthropic) guardada en cada dispositivo.
-- **Documentos:** textos con búsqueda por palabras y detección de fechas de vencimiento. Con el servidor local busca también en la bóveda de Obsidian y puede crear notas nuevas en su carpeta `inbox/`.
+- **Documentos** (en las dos apps): una carpeta donde dejar lo que interese. Se adjuntan archivos (PDF, Word, PowerPoint, fotos, .txt…) que se abren directamente, o se escriben documentos en la app; todo con búsqueda por palabras y detección de fechas de vencimiento. Los archivos se guardan solo en el dispositivo donde se adjuntan (cifrados si hay cuenta) y viajan a otro con «Descargar datos» / «Cargar datos». Obsidian se quitó el 2026-12-05: no tenía futuro en la versión pública.
 - Sincronización entre PC y móvil, y copia de seguridad en JSON (descargar y restaurar).
-- **Todo en un mismo sitio:** cada documento guardado en la app (también desde el móvil y sin conexión) se copia solo a la bóveda de Obsidian, a `inbox/`, en cuanto el dispositivo ve el PC. No tiene que ser inmediato.
-- Otras sesiones de Claude guardan documentos y resúmenes de conversación en la bóveda (instrucción global en `~/.claude/CLAUDE.md`), y por eso aparecen en Documentos.
-
 Restricciones y hechos técnicos:
 
-- HTML, CSS y JavaScript sin frameworks ni módulos ES; se abre con doble clic en `index.html`. La conexión con Obsidian necesita además `servidor.py` (Python, sin dependencias).
-- **La app nunca modifica ni borra notas de la bóveda**: solo lee y crea notas nuevas en `inbox/`.
+- HTML, CSS y JavaScript sin frameworks ni módulos ES; se abre con doble clic en `index.html`. La sincronización entre dispositivos necesita además `servidor.py` (Python, sin dependencias).
 - **El PC guarda los datos** (`datos/organizacion.json` y `datos/fitness.json`, a través de `servidor.py`) y el móvil los comparte por la wifi de casa, con una clave de acceso. Cada navegador conserva una copia para funcionar sin conexión; los cambios simultáneos se fusionan. La app queda instalada en el iPhone y se abre sin el PC; se pone al día cuando vuelve a verlo en la wifi de casa. El `https` que eso exige se consigue con un certificado propio creado en el PC, sin servicios externos.
 - Interfaz y textos en español de España; moneda en euros; «hoy» según la zona horaria de Ajustes.
 - La app es **siempre oscura**; no hay modo claro ni selector de tema (decisión del dueño).
@@ -55,7 +50,6 @@ Restricciones y hechos técnicos:
 
 Decisiones abiertas:
 
-- Si la app debe llegar a editar notas existentes de la bóveda (hoy no lo hace: un documento editado tras copiarse conserva en Obsidian su versión original).
 - Qué servicios externos se conectan primero.
 
 ## Brand Commitments
@@ -67,7 +61,7 @@ Decisiones abiertas:
 ## Evidence on Hand
 
 - Datos de ejemplo en `organizacion/js/datos.js` y `fitness/js/datos.js` (ficticios; no son datos reales del dueño).
-- 49 pruebas de extremo a extremo en `pruebas/pruebas.playwright.js`, con una bóveda ficticia en `pruebas/boveda-de-prueba/`.
+- 53 pruebas de extremo a extremo en `pruebas/pruebas.playwright.js`, con datos ficticios.
 - No hay usuarios externos, testimonios ni métricas, y no deben inventarse.
 
 ## Product Principles

@@ -1,19 +1,17 @@
 """Servidor local de MhVida y MhFitness.
 
-Hace cuatro cosas:
+Hace tres cosas:
   - sirve las dos apps, cada una en su carpeta: /organizacion/ (MhVida) y /fitness/ (MhFitness);
   - guarda los datos de cada app en este PC (datos/organizacion.json y datos/fitness.json) para que
     el ordenador y el móvil vean y cambien lo mismo. Cada app solo lee y escribe su archivo;
   - guarda las cuentas de usuario (datos/cuentas/): cada cuenta tiene sus datos aparte, CIFRADOS en el
-    navegador con su contraseña. El servidor comprueba quién eres, pero no puede leerlos (ver «Cuentas»);
-  - conecta una bóveda de Obsidian (solo MhVida): lee sus notas y crea notas nuevas en inbox/.
-    Nunca modifica ni borra notas existentes.
+    navegador con su contraseña. El servidor comprueba quién eres, pero no puede leerlos (ver «Cuentas»).
+Los archivos que se adjuntan en Documentos NO pasan por aquí: se guardan solo en cada dispositivo (comun/js/archivos.js).
 
 Uso:
-    python servidor.py                      # solo este PC; detecta la bóveda abierta en Obsidian
+    python servidor.py                      # solo este PC
     python servidor.py --red                # también el móvil, en la misma wifi: https con certificado propio y clave
     python servidor.py --apps fitness       # solo una de las dos apps (por defecto, las dos)
-    python servidor.py --boveda "D:\\ruta"   # indicar la bóveda a mano
 
 Solo usa la biblioteca estándar de Python (3.9 o superior).
 """
@@ -32,8 +30,7 @@ import sys
 import shutil
 import threading
 import time
-import unicodedata
-from datetime import date, datetime
+from datetime import date
 from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -41,10 +38,6 @@ from urllib.parse import parse_qs, unquote, urlparse
 import certificados
 
 RAIZ = Path(__file__).resolve().parent
-CARPETAS_EXCLUIDAS = {".obsidian", ".trash", ".git", "templates"}
-ARCHIVOS_EXCLUIDOS = {"CLAUDE.md"}          # instrucciones para el asistente, no conocimiento
-CARPETA_DESTINO = "inbox"                   # según las convenciones de la bóveda: lo nuevo entra por inbox
-MAX_NOTA = 200_000                          # caracteres que se leen de cada nota
 MAX_PETICION = 8_000_000                    # bytes aceptados en una petición de escritura
 NO_SERVIR_EXT = {".py", ".pyc", ".log", ".bat", ".key", ".crt", ".cnf", ".srl"}
 NO_SERVIR_CARPETAS = {"datos", "__pycache__"}
@@ -57,7 +50,6 @@ APPS = {
 }
 ACTIVAS = list(APPS)   # las que se sirven en esta ejecución (opción --apps)
 
-BOVEDA = None        # Path de la bóveda, o None si no hay
 DATOS = RAIZ / "datos"
 CLAVE = None         # clave exigida a los dispositivos que no son este PC (solo con --red)
 MODO_PRUEBAS = False
@@ -323,132 +315,6 @@ class RegistroDeCuentas:
 CUENTAS = RegistroDeCuentas()
 
 
-# ---------- Bóveda de Obsidian ----------
-def detectar_boveda():
-    """Devuelve la bóveda abierta (o la más reciente) según la configuración de Obsidian."""
-    candidatos = [
-        Path(os.environ.get("APPDATA", "")) / "obsidian" / "obsidian.json",
-        Path.home() / ".config" / "obsidian" / "obsidian.json",
-        Path.home() / "Library" / "Application Support" / "obsidian" / "obsidian.json",
-    ]
-    for archivo in candidatos:
-        try:
-            bovedas = list(json.loads(archivo.read_text(encoding="utf-8")).get("vaults", {}).values())
-        except (OSError, ValueError):
-            continue
-        bovedas.sort(key=lambda b: (bool(b.get("open")), b.get("ts", 0)), reverse=True)
-        for b in bovedas:
-            ruta = Path(b.get("path", ""))
-            if ruta.is_dir():
-                return ruta
-    return None
-
-
-def listar_notas():
-    notas = []
-    for archivo in sorted(BOVEDA.rglob("*.md")):
-        relativa = archivo.relative_to(BOVEDA)
-        if any(parte in CARPETAS_EXCLUIDAS for parte in relativa.parts[:-1]):
-            continue
-        if len(relativa.parts) == 1 and relativa.name in ARCHIVOS_EXCLUIDOS:
-            continue
-        try:
-            texto = archivo.read_text(encoding="utf-8", errors="replace")[:MAX_NOTA]
-            modificado = datetime.fromtimestamp(archivo.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
-        except OSError:
-            continue
-        notas.append({
-            "ruta": relativa.as_posix(),
-            "carpeta": relativa.parent.as_posix() if len(relativa.parts) > 1 else "",
-            "nombre": archivo.stem,
-            "modificado": modificado,
-            "texto": texto,
-        })
-    return notas
-
-
-def nombre_de_archivo(titulo):
-    """minusculas-con-guiones, sin tildes, como piden las convenciones de la bóveda."""
-    plano = unicodedata.normalize("NFKD", titulo).encode("ascii", "ignore").decode("ascii").lower()
-    plano = re.sub(r"[^a-z0-9]+", "-", plano).strip("-")[:60].strip("-")
-    return plano or "nota"
-
-
-CANDADO_EXPORTADOS = threading.Lock()
-
-
-def crear_nota(datos):
-    """Crea la nota y devuelve su ruta. Si llega con "idApp" (un documento de la app que se copia a la
-    bóveda), se recuerda en datos/exportados.json: pedirla dos veces no crea dos notas."""
-    id_app = str(datos.get("idApp", ""))
-    if not re.fullmatch(r"[\w-]{1,60}", id_app):
-        return _crear_nota(datos)
-    indice = DATOS / "exportados.json"
-    with CANDADO_EXPORTADOS:
-        try:
-            exportados = json.loads(indice.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            exportados = {}
-        ya = exportados.get(id_app)
-        if ya and (BOVEDA / ya).is_file():
-            return ya
-        ruta = _crear_nota(datos)
-        exportados[id_app] = ruta
-        DATOS.mkdir(parents=True, exist_ok=True)
-        indice.write_text(json.dumps(exportados, ensure_ascii=False), encoding="utf-8")
-        return ruta
-
-
-def _crear_nota(datos):
-    titulo = " ".join(str(datos.get("titulo", "")).split())[:120]
-    texto = str(datos.get("texto", "")).strip()[:MAX_NOTA]
-    if not titulo:
-        raise ValueError("Falta el título")
-    tipo = re.sub(r"[^a-z]", "", str(datos.get("tipo", "")).lower())[:20]
-    vence = str(datos.get("vence", ""))
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", vence):
-        vence = ""
-
-    propiedades = [f"fecha: {date.today().isoformat()}", "origen: mi-vida-organizada"]
-    if tipo:
-        propiedades.append(f"tipo: {tipo}")
-    if vence:
-        propiedades.append(f"vence: {vence}")
-    propiedades += ["tags:", "  - inbox"]
-    contenido = "\n".join([
-        f"# {titulo}", "", "---", *propiedades, "---", "",
-        texto or "_Sin contenido._", "",
-        "## 🔗 Relacionado", "- [[mi-vida-organizada]]", "", "#inbox", "",
-    ])
-
-    carpeta = BOVEDA / CARPETA_DESTINO
-    carpeta.mkdir(exist_ok=True)
-    base = nombre_de_archivo(titulo)
-    for n in range(1, 200):
-        destino = carpeta / (f"{base}.md" if n == 1 else f"{base}-{n}.md")
-        try:
-            with open(destino, "x", encoding="utf-8", newline="\n") as f:   # "x": nunca sobrescribe
-                f.write(contenido)
-        except FileExistsError:
-            continue
-        return destino.relative_to(BOVEDA).as_posix()
-    raise OSError("Demasiadas notas con el mismo nombre")
-
-
-
-def limpiar_notas_de_prueba():
-    """Solo con --pruebas: borra las notas de inbox/ de la bóveda de prueba, para que cada prueba deje la
-    bóveda como la encontró. Por seguridad, solo si la bóveda está dentro de la carpeta de la app: así nunca
-    toca tu bóveda real aunque se arranque con --pruebas por error."""
-    if not (MODO_PRUEBAS and BOVEDA is not None and BOVEDA.is_relative_to(RAIZ)):
-        return 0
-    borradas = 0
-    for nota in (BOVEDA / CARPETA_DESTINO).glob("*.md"):    # .gitkeep no es .md: se queda
-        nota.unlink(missing_ok=True)
-        borradas += 1
-    return borradas
-
-
 # ---------- HTTP ----------
 class Manejador(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".webmanifest": "application/manifest+json", ".js": "text/javascript"}
@@ -525,10 +391,6 @@ class Manejador(SimpleHTTPRequestHandler):
                     return self.responder(200, json.loads((DATOS / "calendario.json").read_text(encoding="utf-8")))
                 except (OSError, ValueError):
                     return self.responder(200, {"actualizado": "", "eventos": []})
-            if resto == "/api/boveda/notas" and app == "organizacion":
-                if BOVEDA is None:
-                    return self.responder(200, {"conectada": False, "nombre": "", "notas": []})
-                return self.responder(200, {"conectada": True, "nombre": BOVEDA.name, "destino": CARPETA_DESTINO, "notas": listar_notas()})
             return self.responder(404, {"error": "No existe"})
         if ruta.startswith("/api/"):
             # La app única de antes guardaba en /api/datos. Si un móvil aún la tiene abierta, que no escriba nada.
@@ -714,14 +576,6 @@ class Manejador(SimpleHTTPRequestHandler):
             if metodo == "DELETE" and resto == "/api/datos" and MODO_PRUEBAS:
                 almacen.vaciar()
                 return self.responder(200, {"version": 0})
-
-            if app == "organizacion" and resto == "/api/boveda/notas":
-                if metodo == "DELETE" and MODO_PRUEBAS:
-                    return self.responder(200, {"borradas": limpiar_notas_de_prueba()})
-                if metodo == "POST":
-                    if BOVEDA is None:
-                        return self.responder(409, {"error": "No hay bóveda conectada"})
-                    return self.responder(201, {"ruta": crear_nota(datos)})
         except ValueError as e:
             return self.responder(400, {"error": str(e) or "Datos no válidos"})
         except OSError as e:
@@ -866,13 +720,14 @@ def en_segundo_plano(servidor):
 
 
 def main():
-    global BOVEDA, DATOS, CLAVE, MODO_PRUEBAS, ACTIVAS
+    global DATOS, CLAVE, MODO_PRUEBAS, ACTIVAS
     p = argparse.ArgumentParser(description="Servidor local de MhVida y MhFitness")
     p.add_argument("--puerto", type=int, default=5173, help="Puerto para este PC (http)")
     p.add_argument("--puerto-seguro", type=int, default=5443, help="Puerto para el móvil (https), con --red")
     p.add_argument("--puerto-certificado", type=int, default=5175, help="Puerto para descargar el certificado, con --red")
-    p.add_argument("--boveda", help="Ruta de la bóveda de Obsidian (por defecto, la abierta en Obsidian)")
-    p.add_argument("--sin-boveda", action="store_true", help="No conectar ninguna bóveda")
+    # Opciones de cuando había bóveda de Obsidian: se aceptan y no hacen nada, para que no falle un acceso directo viejo.
+    p.add_argument("--boveda", help=argparse.SUPPRESS)
+    p.add_argument("--sin-boveda", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--red", action="store_true", help="Aceptar conexiones de otros dispositivos de la red (móvil)")
     p.add_argument("--apps", default=",".join(APPS),
                    help="Qué apps servir, separadas por comas: organizacion (MhVida), fitness (MhFitness). Por defecto, las dos")
@@ -899,17 +754,8 @@ def main():
     for x in ACTIVAS:
         ALMACENES[x].cargar()
 
-    if not a.sin_boveda and "organizacion" in ACTIVAS:   # la bóveda solo la usa MhVida
-        BOVEDA = Path(a.boveda).expanduser().resolve() if a.boveda else detectar_boveda()
-        if BOVEDA is not None and not BOVEDA.is_dir():
-            sys.exit(f"No existe la carpeta de la bóveda: {BOVEDA}")
-    if MODO_PRUEBAS and (borradas := limpiar_notas_de_prueba()):
-        print(f"Borradas {borradas} notas que quedaron de pruebas anteriores.")
-
     for x in ACTIVAS:
         print(f"{APPS[x]['nombre']:<10} en este PC: http://localhost:{a.puerto}/{x}/   (datos: {ALMACENES[x].archivo})")
-    if "organizacion" in ACTIVAS:
-        print(f"Bóveda de Obsidian: {BOVEDA if BOVEDA else 'ninguna'}")
 
     if not a.red:
         principal = Servidor(("127.0.0.1", a.puerto), Manejador)

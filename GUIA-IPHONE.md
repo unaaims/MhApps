@@ -60,7 +60,7 @@ Si apuntaste algo en el iPhone con la app vieja sin conexión y no llegó a sinc
 - **PC apagado o fuera de casa:** cada app se abre y funciona. Un aviso arriba indica que no hay conexión con el PC. Lo que apuntes se guarda en el iPhone.
 - **De vuelta en casa con el PC encendido:** abre la app. Envía lo apuntado y recibe lo que hayas cambiado en el PC. Si cambiaste cosas en los dos sitios, se juntan sin perder nada; si tocaste el mismo elemento en los dos, vale el último en sincronizar.
 - **La sincronización ocurre con la app abierta.** El iPhone no deja sincronizar en segundo plano.
-- **Obsidian:** la búsqueda en tu bóveda necesita el PC. Sin él, Documentos muestra lo guardado en la app.
+- **Documentos:** los archivos que adjuntas (PDF, Word, fotos…) se quedan en el dispositivo donde los adjuntas. En el otro verás su ficha con «En otro dispositivo»; para llevarlos, usa Ajustes → «Descargar datos» y «Cargar datos».
 
 ## Si algo no funciona
 

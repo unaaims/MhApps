@@ -16,7 +16,7 @@ La raíz (`http://localhost:5173/`) enseña una página con un botón para cada 
 - **Inicio**: un bloque **Hoy** con lo que toca (eventos con hora, tareas urgentes y los avisos de hoy y mañana), barra de **añadir rápido**, un resumen de cada sección con su dato clave, calendario, agenda, recordatorios diarios (medicación y suplementos), tareas y avisos de los próximos 7 días. El entreno ya no sale aquí: está en el Hoy de MhFitness.
 - **Finanzas**: gasto del mes frente al presupuesto por categoría, metas de ahorro y pagos fijos.
 - **Viajes** (dentro de Finanzas, sin sitio propio en la navegación): presupuesto de un viaje, gastos por concepto y cuentas entre quienes viajan.
-- **Documentos**: archivo de textos con búsqueda y detección de fechas de vencimiento, conectado a Obsidian. Las recetas ya no están aquí (ver Recetas, en MhFitness).
+- **Documentos**: tu carpeta. Adjunta archivos (PDF, Word, PowerPoint, Excel, fotos, .txt…) o escribe documentos en la app; todo con búsqueda y detección de fechas de vencimiento. También está en MhFitness, con sus propios tipos y archivos. Las recetas no están aquí (ver Recetas, en MhFitness).
 
 **MhFitness:**
 
@@ -37,7 +37,7 @@ python herramientas/separar_estado.py            # lo hace
 
 - `datos/estado.json` **no se modifica ni se borra**; además se guarda una copia, `datos/estado.antes-de-separar-<fecha>.json`.
 - Crea `datos/organizacion.json` y `datos/fitness.json`. Los ajustes (nombre, zona horaria) van a las dos.
-- Los documentos «Receta: …» salen de Documentos (las recetas ya están en MhFitness → Recetas) y se guardan aparte en `datos/recetas-documentos-retirados.json`. Las notas de Obsidian no se tocan.
+- Los documentos «Receta: …» salen de Documentos (las recetas ya están en MhFitness → Recetas) y se guardan aparte en `datos/recetas-documentos-retirados.json`.
 - Si el recuento no cuadra o encuentra un apartado que no conoce, no escribe nada.
 
 ## Empezar: la app arranca vacía
@@ -65,7 +65,7 @@ Lo que es solo tuyo no va al repositorio: `privado/` está en `.gitignore`, como
 
   y abre `http://localhost:5173`. Para servir solo una de las dos: `python servidor.py --apps fitness` (o `--apps organizacion`).
 
-- **Sin servidor:** doble clic en `organizacion/index.html` o `fitness/index.html`. Funciona con los datos de ese navegador, sin sincronización ni Obsidian.
+- **Sin servidor:** doble clic en `organizacion/index.html` o `fitness/index.html`. Funciona con los datos de ese navegador, sin sincronización.
 
 ## App instalada en el iPhone (funciona sin el PC)
 
@@ -231,14 +231,22 @@ El apartado **Calendario** del Inicio muestra los próximos 14 días en una tira
 - Qué calendario es de clases: `--clases "Nombre"` al convertir, o `privado/calendario.json` con `{"clases": "Nombre"}`.
 - `calendario.js` está en `comun/` porque también lo pueden usar las extensiones privadas de MhFitness.
 
-## Conexión con Obsidian
+## Documentos: una carpeta de archivos
 
-- **Leer:** Documentos busca también en las notas `.md` de la bóveda. Cada resultado abre la nota en Obsidian. Se excluyen `.obsidian/`, `.trash/`, `templates/` y el `CLAUDE.md` de la raíz.
-- **Copia automática:** todo documento o nota que guardes en la app se copia solo a la carpeta `inbox/` de la bóveda, con la etiqueta `#inbox`, sus propiedades (`fecha`, `tipo`, `vence`) y un enlace a `[[mi-vida-organizada]]`. No hace falta que sea al momento: si lo guardas en el móvil fuera de casa, se copia la próxima vez que abras la app con el PC a la vista. Cada documento indica «En Obsidian» o «Pendiente de copiar a Obsidian».
-- **Sin duplicados:** el servidor recuerda qué documento corresponde a qué nota (`datos/exportados.json`), así que aunque lo intenten dos dispositivos se crea una sola nota. En la lista de Documentos, la copia no se muestra aparte.
-- **La app nunca modifica ni borra notas existentes.** Solo crea archivos nuevos. Por eso, si editas un documento después de copiado, la nota de Obsidian conserva la versión original; y si lo borras en la app, la nota se queda en la bóveda.
-- **Vencimientos:** una nota de la bóveda con la propiedad `vence: AAAA-MM-DD` aparece en los avisos del Inicio.
-- Los documentos de ejemplo no se copian a la bóveda.
+Documentos (en MhVida y en MhFitness, la misma pantalla: `comun/js/documentos.js`) guarda dos clases de cosas:
+
+- **Archivos adjuntos** («Adjuntar»): PDF, Word, PowerPoint, Excel, fotos, .txt o lo que quieras. Se pueden elegir varios a la vez.
+- **Documentos escritos en la app** («Escribir»): título, tipo, vencimiento y texto, como las recetas.
+
+**Dónde se guardan los archivos: solo en el dispositivo donde los adjuntas** (decisión de Unai, 2026-12-05). Van en IndexedDB, la base de datos del navegador, y no en `localStorage` con el resto, por dos razones: `localStorage` solo guarda texto y cabe poco (unos 5 MB por sitio), e IndexedDB guarda binario y admite cientos de MB. Límite: 25 MB por archivo.
+
+- En el estado (lo que se sincroniza) va solo la **ficha**: `{ titulo, tipo, vence, texto, archivo: { nombre, mime, tamano } }`. Por eso otro dispositivo ve la ficha con el aviso «En otro dispositivo», pero no el archivo.
+- Para llevar los archivos a otro dispositivo: **Ajustes → Descargar datos** (la copia `.json` los lleva dentro, en base64) y **Cargar datos** en el otro.
+- **Cada cuenta tiene los suyos**: la clave en IndexedDB es `ámbito|app|id`, con ámbito `c:<usuario>` o `invitado`. Con cuenta, el contenido se guarda **cifrado** con la clave de la cuenta (AES-GCM, el mismo cifrado que el estado; `Cuentas.cifrarBytes`). «Quitar la cuenta de este dispositivo» borra también sus archivos, y «Llevar mis datos» al crear una cuenta se los lleva cifrados.
+- **Abrir**: lo que el navegador sabe enseñar (PDF, fotos, texto, audio, vídeo) se abre en una pestaña nueva; Word, PowerPoint y el resto se descargan y los abre el programa del sistema (Word en el PC, la vista previa en el iPhone). Si el navegador bloquea la pestaña, se descarga.
+- Los `.txt`, `.md`, `.csv`… guardan además su texto en la ficha: se buscan por lo que dicen y se les detecta el vencimiento.
+- **Borrar** se puede deshacer: el archivo no se borra al momento, sino al volver a abrir la app (o al cargar una copia), cuando ya no hay ningún documento que lo use.
+- Pendiente: «Exportar cuenta» (el archivo cifrado) aún no lleva los archivos; para eso, «Descargar datos».
 
 ## Publicar la web (GitHub Pages)
 
@@ -253,7 +261,7 @@ La web se publica sola en cada push a `main` con `.github/workflows/pages.yml`, 
 
 ```
 mi-vida-organizada/
-├── servidor.py             Servidor local: sirve las dos apps, guarda sus datos y conecta Obsidian
+├── servidor.py             Servidor local: sirve las dos apps y guarda sus datos
 ├── sw.js                   Solo retira la app única de antes de los móviles que la tenían instalada
 ├── iniciar.bat             Arranca el servidor para PC y móvil y abre la página de las dos apps
 ├── certificados.py         Crea y renueva los certificados propios para el https de casa
@@ -271,15 +279,16 @@ mi-vida-organizada/
 │       ├── servidor.js     Llamadas al servidor local y clave de acceso
 │       ├── sincro.js       Sincronización y fusión de cambios entre dispositivos
 │       ├── calendario.js   Eventos de Notion Calendar: carga, copia local y agrupación por días
+│       ├── archivos.js     Archivos adjuntos de Documentos en IndexedDB (cifrados con cuenta)
+│       ├── documentos.js   La pantalla Documentos de las dos apps: buscar, adjuntar, abrir, escribir
 │       └── ui.js           Piezas compartidas: iconos, cabecera, anillos, barras, campos, navegación
 ├── organizacion/           MhVida
 │   ├── index.html, manifest.webmanifest, sw.js, iconos/
 │   └── js/
-│       ├── app.js          Su configuración: rutas, navegación, ganchos (Obsidian, avisos)
+│       ├── app.js          Su configuración: rutas, navegación, ganchos
 │       ├── datos.js        Su almacén, datos de ejemplo, migración, fuentes simuladas
-│       ├── boveda.js       Lectura y creación de notas de Obsidian a través del servidor
 │       ├── recordatorios.js
-│       └── modulos/        panel.js (Inicio), finanzas.js, viajes.js, documentos.js
+│       └── modulos/        panel.js (Inicio), finanzas.js, viajes.js
 ├── fitness/                MhFitness
 │   ├── index.html, manifest.webmanifest, sw.js, iconos/, imagenes/ejercicios/
 │   └── js/
@@ -290,8 +299,7 @@ mi-vida-organizada/
 │       ├── ejercicios.js   Catálogo de 111 ejercicios y la pantalla Biblioteca
 │       └── modulos/        hoy.js, salud.js (Gimnasio y Comida), entreno.js, recetas.js
 └── pruebas/
-    ├── pruebas.playwright.js   Pruebas de extremo a extremo de las dos apps
-    └── boveda-de-prueba/       Bóveda ficticia para las pruebas
+    └── pruebas.playwright.js   Pruebas de extremo a extremo de las dos apps
 ```
 
 Es JavaScript sin frameworks ni módulos ES porque los módulos no cargan desde `file://`.
@@ -321,13 +329,11 @@ Es JavaScript sin frameworks ni módulos ES porque los módulos no cargan desde 
 
 ## Pruebas
 
-`pruebas/pruebas.playwright.js` recorre las secciones de las dos apps, la separación (página de inicio, datos aparte, API vieja cerrada), las recetas, la conexión con Obsidian, la copia de seguridad, la sincronización entre dos dispositivos, la actualización de datos antiguos, el calendario, la app instalada abriéndose sin el PC, las cuentas (crear, entrar desde otro dispositivo, datos cifrados en el navegador y en el PC, varias cuentas, exportar e importar, y la seguridad del servidor), el móvil a 375 px y el teclado (53 pruebas, incluidas las de viajes, el bloque Hoy, la sesión de fuerza, los macros, el gasto rápido y los entrenamientos guardados). Van contra el puerto 5174 con una bóveda y unos datos ficticios, para no tocar nunca los reales:
+`pruebas/pruebas.playwright.js` recorre las secciones de las dos apps, la separación (página de inicio, datos aparte, API vieja cerrada), las recetas, Documentos (adjuntar, buscar, abrir, llevar archivos con la copia y archivos cifrados por cuenta), la copia de seguridad, la sincronización entre dos dispositivos, la actualización de datos antiguos, el calendario, la app instalada abriéndose sin el PC, las cuentas (crear, entrar desde otro dispositivo, datos cifrados en el navegador y en el PC, varias cuentas, exportar e importar, y la seguridad del servidor), el móvil a 375 px y el teclado (53 pruebas, incluidas las de viajes, el bloque Hoy, la sesión de fuerza, los macros, el gasto rápido y los entrenamientos guardados). Van contra el puerto 5174 con datos ficticios, para no tocar nunca los reales:
 
 ```bash
-python servidor.py --puerto 5174 --pruebas --boveda pruebas/boveda-de-prueba --datos pruebas/datos-de-prueba
+python servidor.py --puerto 5174 --pruebas --datos pruebas/datos-de-prueba
 ```
-
-Cada prueba deja la bóveda de prueba como la encontró: al acabar, borra las notas que haya creado en `pruebas/boveda-de-prueba/inbox/` (con `DELETE /organizacion/api/boveda/notas`, que solo existe con `--pruebas` y solo actúa si la bóveda está dentro de la carpeta de la app). Además, el servidor de pruebas vacía ese `inbox/` al arrancar, por si una ejecución anterior se cortó a medias.
 
 El archivo es una función `async (page) => …` para el servidor MCP de Playwright; en un script propio de Playwright se usa igual pasándole la página.
 
@@ -337,8 +343,8 @@ El archivo es una función `async (page) => …` para el servidor MCP de Playwri
 
 - **Calendario en vivo**: ahora es una foto que hay que pedir a Claude que actualice; se podría programar una actualización automática.
 - **Conexión real** con correo y gestor de tareas: hoy `Fuentes[...].obtener()` devuelve datos de ejemplo (la «Agenda» del Inicio también).
-- **Archivos adjuntos y PDF** en Documentos: ahora solo se guarda texto pegado. Hará falta IndexedDB (o un servidor) y un lector de PDF.
-- **Búsqueda con IA** en lenguaje natural de verdad: la actual es local y por palabras, también sobre las notas de Obsidian.
+- **Documentos**: buscar dentro de los PDF y Word (hoy se buscan por título, nombre y notas) y meter los archivos en «Exportar cuenta».
+- **Búsqueda con IA** en lenguaje natural de verdad: la actual es local y por palabras.
 - **Sincronizar fuera de casa**: por decisión de privacidad, el móvil solo sincroniza en la wifi de casa.
 - **Avisos fuera de la app** (notificaciones o correo matutino): el resumen solo se ve al abrirla.
 - **Comida**: base de alimentos con calorías y macros por ración; hoy cada comida se apunta a mano (con los macros opcionales). Los entrenos de fuerza ya llevan ejercicios, series y rutinas.

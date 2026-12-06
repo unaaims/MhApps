@@ -3,7 +3,7 @@
 Dos apps gratuitas para organizarte el día a día, sin anuncios y sin que tus datos salgan de tu móvil. Puedes usarlas sin registrarte o con una o varias cuentas protegidas con contraseña.
 
 - **MhVida** (icono ámbar): tareas, agenda del día, recordatorios diarios, finanzas, viajes con gastos compartidos y documentos.
-- **MhFitness** (icono verde): gimnasio con registro de series, plan semanal, constancia, biblioteca de ejercicios, comidas con calorías y macros, recetas y un entrenador personal con IA opcional.
+- **MhFitness** (icono verde): gimnasio con registro de series, plan semanal, constancia, biblioteca de ejercicios, comidas con calorías y macros, recetas, documentos y un entrenador personal con IA opcional.
 
 Son **dos apps independientes**: cada una se instala por separado, con su propio icono, y se abre directamente. Si vas al gimnasio, abres MhFitness y listo. Puedes tener las dos o solo una.
 
@@ -129,7 +129,14 @@ Los demás viajeros no necesitan instalar nada.
 
 ### Documentos
 
-Un archivo de textos (contratos, garantías, notas largas…) con buscador. Si escribes una fecha de vencimiento, aparece en los avisos del Inicio cuando se acerca.
+Tu carpeta para lo que quieras tener a mano: contratos, garantías, apuntes, facturas…
+
+- **Adjuntar**: elige uno o varios archivos (PDF, Word, PowerPoint, Excel, fotos, .txt…). Pulsando su botón de abrir, el PDF o la foto se abren en una pestaña y el Word o el PowerPoint con su programa (en el iPhone, con la vista previa).
+- **Escribir**: crea un documento en la propia app, con título, tipo y texto.
+- **Buscar**: por título, texto o nombre del archivo, o pregunta «¿cuándo vence mi seguro?». Si un documento tiene fecha de vencimiento (o la detecta en el texto), aparece en los avisos del Inicio cuando se acerca.
+- Los archivos se guardan **solo en el dispositivo** donde los adjuntas (cifrados, si usas cuenta). Para llevarlos a otro: Ajustes → **Descargar datos** y, en el otro, **Cargar datos**.
+
+MhFitness tiene también su Documentos, con sus propios tipos (rutina, dieta, analítica…).
 
 ## Cómo usar MhFitness
 
@@ -208,7 +215,7 @@ Cada app tiene su propia copia: si usas las dos, descarga una de cada. Con una c
 
 ## Avanzado: sincronizar con tu propio PC
 
-Si quieres los **mismos datos en el ordenador y en varios móviles**, puedes ejecutar las apps en tu propio PC. Tus móviles se sincronizan con él cuando están en la wifi de casa, sin ningún servicio de internet de por medio. Esta versión añade además el calendario y la conexión con Obsidian.
+Si quieres los **mismos datos en el ordenador y en varios móviles**, puedes ejecutar las apps en tu propio PC. Tus móviles se sincronizan con él cuando están en la wifi de casa, sin ningún servicio de internet de por medio. Esta versión añade además el calendario.
 
 1. **Descarga el código:** botón verde **Code** → **Download ZIP**, y descomprímelo (o `git clone` del repositorio).
 2. **Instala Python 3** desde python.org (en Windows, marca «Add Python to PATH»).

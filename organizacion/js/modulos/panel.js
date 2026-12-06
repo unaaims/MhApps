@@ -21,7 +21,7 @@ Modulos.inicio = (() => {
       tareas, pendientes,
       vencidas: pendientes.filter((t) => t.limite && t.limite < hoy),
       delDia: tareas.filter((t) => t.limite === hoy || (t.hecha && t.completadaEl === hoy)),
-      avisos: Datos.avisosProximos(estado, hoy, 7, Boveda.estado.notas.filter((n) => !estado.documentos.some((x) => x.obsidian === n.ruta))),
+      avisos: Datos.avisosProximos(estado, hoy, 7),
       correos: f.correo ? estado.correos : [],
     };
   }

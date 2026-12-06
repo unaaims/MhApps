@@ -3,32 +3,6 @@
 (() => {
   const $ = (selector) => document.querySelector(selector);
 
-  // Todo documento guardado en la app acaba también en la bóveda de Obsidian. No hace falta que sea al
-  // momento: se copia en cuanto este dispositivo ve el PC (por ejemplo, al volver a casa con el móvil).
-  let copiando = false;
-  async function copiarAObsidian(h) {
-    if (copiando || !Boveda.estado.disponible) return;
-    const pendientes = h.estado().documentos.filter((d) => !d.obsidian && !d.ejemplo);
-    if (!pendientes.length) return;
-    copiando = true;
-    const rutas = [];
-    try {
-      for (const p of pendientes) {
-        const r = await Boveda.crear({ titulo: p.titulo, texto: p.texto, tipo: p.tipo, vence: p.vence, idApp: p.id }, { recargar: false });
-        if (!r.ok) break;                                                    // sin conexión: se reintenta la próxima vez
-        const doc = h.estado().documentos.find((d) => d.id === p.id);      // el estado puede haber cambiado mientras tanto
-        if (doc && !doc.obsidian) { doc.obsidian = r.ruta; rutas.push(r.ruta); }
-      }
-    } finally {
-      copiando = false;
-    }
-    if (!rutas.length) return;
-    await Boveda.cargar();
-    h.guardar();
-    h.repintarSinMolestar();
-    h.tostada(rutas.length === 1 ? `Copiado a Obsidian: ${rutas[0]}` : `${rutas.length} documentos copiados a Obsidian (${Boveda.estado.destino}/).`);
-  }
-
   function tareaRapida(form, h) {
     const titulo = form.elements.titulo.value.trim();
     if (!titulo) return;
@@ -116,6 +90,7 @@
       const { ui } = h;
       if (accion && accion.startsWith('gas-')) { Modulos.finanzas.accion(accion, d, el, h.contexto(), h); return true; }
       if (accionViaje(accion, d, el, h)) return true;
+      if (accion && accion.startsWith('doc-')) return Modulos.documentos.accion(accion, d, el, h);
       switch (accion) {
         case 'rec-avisos':
           Recordatorios.activarAvisos().then((e) => { h.pintar(); h.tostada(e === 'activados' ? 'Avisos activados en este dispositivo.' : 'No se han podido activar los avisos.'); });
@@ -137,21 +112,12 @@
           ui.clasesDia = ui.clasesDia === d.dia ? null : d.dia;
           h.pintar({ foco: `cal-clases-${d.dia}` });
           return true;
-        case 'recargar-boveda':
-          Boveda.cargar().then((b) => {
-            h.pintar({ foco: 'btn-recargar-boveda' });
-            h.tostada(b.disponible ? `Bóveda actualizada: ${Util.plural(b.notas.length, 'nota', 'notas')}.` : 'No se pudo conectar con Obsidian.');
-          });
-          return true;
-        case 'consulta':
-          ui.consulta = d.q;
-          h.pintar({ foco: 'doc-buscar' });
-          return true;
         default: return false;
       }
     },
 
     alCambiar(el, d, h) {
+      if (Modulos.documentos.alCambiar(el, h)) return true;   // archivos elegidos para adjuntar
       if (el.id === 'c-categoria') { el.dataset.manual = '1'; return true; }   // si eliges tú la categoría, ya no se sugiere otra
       if (d.accion === 'alternar-rec') {
         Recordatorios.marcar(h.estado(), d.id, d.dia, el.checked);
@@ -173,10 +139,7 @@
     alEscribir(el, h) {
       // Al escribir el concepto de un gasto, se sugiere su categoría (y su importe) a partir de lo ya apuntado.
       if (el.dataset.sugerir === 'categoria') { Modulos.finanzas.sugerirEnFormulario(el, h.dialogo, h.estado()); return true; }
-      if (el.dataset.filtro !== 'documentos') return false;
-      h.ui.consulta = el.value;
-      $('#doc-resultados').innerHTML = Modulos.documentos.resultados(h.contexto());
-      return true;
+      return Modulos.documentos.alEscribir(el, h);
     },
 
     alEnviar(form, h) {
@@ -188,21 +151,12 @@
       if (el.id === 'completadas') h.ui.completadasAbiertas = el.open;
     },
 
-    alGuardar: (h) => { copiarAObsidian(h); },
-    alAdoptar: (h) => { copiarAObsidian(h); },          // por si han llegado documentos de otro dispositivo
-    // Al volver la conexión con el PC, la bóveda vuelve a estar a mano: se copia lo pendiente.
-    alConectar(h) {
-      if (!Boveda.estado.disponible) Boveda.cargar().then((b) => { if (b.disponible) { h.repintarSinMolestar(); copiarAObsidian(h); } });
-    },
-
     alArrancar(h) {
       Recordatorios.iniciar(() => h.contexto());   // avisos de lo que no se ha hecho a su hora
       // El calendario llega del PC; mientras tanto se muestra la última copia guardada.
       const cargarCalendario = () => Calendario.cargar().then((cambio) => { if (cambio) h.repintarSinMolestar(); });
       cargarCalendario();
       document.addEventListener('visibilitychange', () => { if (!document.hidden) cargarCalendario(); });
-      // Las notas de Obsidian llegan después: se repinta cuando están, sin interrumpir un diálogo abierto.
-      Boveda.cargar().then((b) => { if (b.disponible) { h.repintarSinMolestar(); copiarAObsidian(h); } });
     },
   });
 })();

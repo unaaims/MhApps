@@ -29,6 +29,7 @@ const Datos = (() => {
     otros: { nombre: 'Otros', area: 'neutra' },
   };
   const TIPOS_DOC = { seguro: 'Seguro', contrato: 'Contrato', factura: 'Factura', nota: 'Nota', otro: 'Otro' };
+  const EJEMPLOS_DOC = ['¿Cuándo vence mi seguro?', 'contrato de alquiler', 'garantía'];   // búsquedas de muestra en Documentos
 
   const COLECCIONES = ['eventos', 'tareas', 'avisos', 'correos', 'gastos', 'metas', 'pagosFijos', 'documentos', 'viajes', 'recordatorios', 'recordatoriosHechos'];
   const OBJETOS = ['ajustes', 'fuentes', 'presupuestos'];
@@ -234,7 +235,7 @@ const Datos = (() => {
   }
 
   // Avisos de los próximos días: los creados a mano más los que salen de Finanzas y Documentos.
-  function avisosProximos(estado, hoy, dias, externos = []) {
+  function avisosProximos(estado, hoy, dias) {
     const limite = Util.sumarDias(hoy, dias);
     const dentro = (fecha) => fecha >= hoy && fecha <= limite;
     return [
@@ -242,14 +243,14 @@ const Datos = (() => {
       ...estado.pagosFijos
         .map((p) => ({ id: p.id, titulo: p.nombre, fecha: Util.proximoDia(p.dia, hoy), tipo: 'pago', importe: p.importe, origen: 'finanzas' }))
         .filter((a) => dentro(a.fecha)),
-      ...[...estado.documentos, ...externos]
+      ...estado.documentos
         .filter((x) => x.vence && dentro(x.vence))
         .map((x) => ({ id: x.id, titulo: `Vence: ${x.titulo}`, fecha: x.vence, tipo: 'documento', origen: 'documentos' })),
     ].sort((a, b) => a.fecha.localeCompare(b.fecha));
   }
 
   return {
-    APP, CLAVE, AREAS, PRIORIDADES, TIPOS_AVISO, CATEGORIAS, TIPOS_DOC, Fuentes,
+    APP, CLAVE, AREAS, PRIORIDADES, TIPOS_AVISO, CATEGORIAS, TIPOS_DOC, EJEMPLOS_DOC, Fuentes,
     cargar, normalizar, restablecer, sincronizar, avisosProximos, guardar: Almacen.guardar,
   };
 })();
