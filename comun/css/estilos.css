@@ -144,18 +144,29 @@ main.cambio { animation: fundido .16s ease-out; }
 
 /* ===== Cabecera ===== */
 .cabecera {
-  display: flex; align-items: flex-start; justify-content: space-between;
-  gap: 12px; margin-bottom: 20px;
+  /* Rejilla de dos columnas: el título comparte la primera fila con los botones (pegados a la derecha)
+     y el subtítulo y los enlaces de debajo ocupan todo el ancho, en vez de quedarse en una columna estrecha. */
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start;
+  column-gap: 12px; margin-bottom: 20px;
 }
-.cabecera-texto { min-width: 0; }
-.cabecera h1 { font-size: 1.6rem; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
+.cabecera-texto { display: contents; }
+.cabecera-texto > * { grid-column: 1 / -1; }
+.cabecera h1 {
+  grid-column: 1; grid-row: 1; align-self: center; min-width: 0;
+  font-size: 1.6rem; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance;
+  overflow-wrap: break-word; hyphens: auto;   /* red de seguridad: antes partir con guion que cortar el título */
+}
 .cabecera-fecha { color: var(--texto-2); margin-top: 4px; }
 .cabecera-fecha::first-letter { text-transform: uppercase; }
-.cabecera-acciones { display: flex; gap: 8px; flex: none; }
+.cabecera-acciones { grid-column: 2; grid-row: 1; display: flex; justify-content: flex-end; gap: 8px; }
 @media (min-width: 900px) { .cabecera h1 { font-size: 2rem; } }
+/* En el móvil los botones de la cabecera se quedan en su icono; el texto sigue ahí para el lector de pantalla. */
 @media (max-width: 519px) {
-  .boton-anadir, #btn-adjuntar { width: 44px; padding: 0; }
-  .boton-anadir span, #btn-adjuntar span { display: none; }
+  .cabecera-acciones .boton { width: 44px; padding: 0; }
+  .cabecera-acciones .boton > span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+  }
 }
 .enlace-nombre {
   background: none; border: 0; padding: 0; min-height: 32px; color: var(--acento);
@@ -833,7 +844,7 @@ circle.fig-musculo { fill: var(--acento); stroke: none; }
 
 /* ===== Entrenador personal (IA) ===== */
 .ia-boton {
-  position: fixed; z-index: 30; top: calc(12px + env(safe-area-inset-top)); right: 16px;
+  position: fixed; z-index: 30; top: calc(19px + env(safe-area-inset-top)); right: 16px;
   width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
   background: var(--acento); color: var(--acento-texto); border: 0;
   box-shadow: 0 0 0 4px var(--fondo), 0 6px 18px rgba(0, 0, 0, .4);
@@ -842,7 +853,9 @@ circle.fig-musculo { fill: var(--acento); stroke: none; }
 .ia-boton svg { width: 24px; height: 24px; }
 .ia-boton:active { transform: scale(.93); }
 @media (hover: hover) { .ia-boton:hover { filter: brightness(1.08); transform: scale(1.05); } }
-@media (min-width: 900px) { .ia-boton { top: 20px; right: 32px; } }
+/* En escritorio se alinea con el borde derecho del contenido (main mide como mucho 1180 px y va centrado
+   en la columna que deja el menú lateral de 236 px). */
+@media (min-width: 900px) { .ia-boton { top: 31px; right: max(32px, calc((100vw - 236px - 1180px) / 2 + 32px)); } }
 .ia[hidden] { display: none; }
 .ia { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: flex-end; }
 .ia-fondo { position: absolute; inset: 0; background: rgba(14, 9, 5, .62); }
@@ -913,10 +926,7 @@ body.ia-abierto { overflow: hidden; }
 .ia-nota { margin-top: 10px; font-size: .8rem; }
 .ia-clave-enlace { justify-self: start; color: var(--texto-2); font-size: .85rem; }
 
-/* En Salud hay botón del entrenador arriba a la derecha: se deja hueco para que no tape nada. */
 .ia-boton[hidden] { display: none; }
-body.con-ia main { padding-top: calc(68px + env(safe-area-inset-top)); }
-@media (min-width: 900px) { body.con-ia main { padding-top: 76px; } }
 
 /* ===== Agenda del día: recordatorios y progreso ===== */
 .dia-progreso { margin: 2px 0 14px; }
@@ -1031,7 +1041,7 @@ body.con-ia main { padding-top: calc(68px + env(safe-area-inset-top)); }
 
 /* ===== Capa editorial =====
    Titulares con serif, cifras grandes, líneas finas en vez de cajas y una sola entrada al abrir una sección. */
-.cabecera h1 { font-family: var(--serif); font-weight: 600; font-size: 2.15rem; line-height: 1.06; letter-spacing: -.025em; }
+.cabecera h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(1.8rem, 8vw, 2.15rem); line-height: 1.06; letter-spacing: -.025em; }
 @media (min-width: 900px) { .cabecera h1 { font-size: 3.1rem; } }
 .cabecera { margin-bottom: 26px; }
 .cabecera-fecha { font-family: var(--serif); font-style: italic; font-size: 1.08rem; margin-top: 8px; }
@@ -1072,8 +1082,9 @@ main.cambio > :nth-child(n+5) { animation-delay: 180ms; }
   main.cambio > * { animation: fundido .16s ease-out backwards; animation-delay: 0ms; }
 }
 
-/* El botón redondo del entrenador flota arriba a la derecha: la cabecera le deja su sitio. */
-body:has(.ia-boton) .cabecera-acciones { padding-right: 58px; }
+/* El botón redondo del entrenador flota arriba a la derecha, en la misma fila que los botones de la cabecera:
+   solo cuando se ve (body.con-ia) la cabecera le guarda su hueco (46 px del botón + 8 px de separación). */
+body.con-ia .cabecera-acciones { margin-right: 54px; }
 
 /* Documentos: el título se lee como título (serif, marfil); el color de acento queda para el gesto de pasar el ratón. */
 .fila-doc .fila-titulo { font-family: var(--serif); font-size: 1.08rem; font-weight: 600; letter-spacing: -.005em; }
