@@ -3,7 +3,7 @@
 // Avisos: hay dos maneras, y la app usa la mejor que tenga a mano.
 //  - «push» (con la app CERRADA): un servicio que está siempre encendido sabe a qué hora es cada recordatorio y cuáles
 //    tienen el tick. Cuando uno llega a su hora sin tick, manda un aviso al móvil a través del servicio push del
-//    fabricante (Apple, Google…), y sw.js lo enseña aunque la app no esté abierta. Repite cada 30 minutos hasta el tick.
+//    fabricante (Apple, Google…), y sw.js lo enseña aunque la app no esté abierta. Repite cada hora y media hasta el tick.
 //    Quién envía, por orden de preferencia:
 //      1. «nube»: el servicio de avisos en Cloudflare Workers (carpeta avisos-nube/), si su dirección está en
 //         <meta name="mvo-avisos"> del index.html. No depende de ningún PC y vale para cualquiera que use la app.
@@ -12,7 +12,7 @@
 //      2. «pc»: tu propio servidor.py (avisos.py), si la app se abre desde el PC. Solo con el PC encendido.
 //  - «local» (de reserva): la propia app comprueba cada minuto mientras está abierta.
 const Recordatorios = (() => {
-  const REPETIR = 30;       // minutos entre un aviso y el siguiente mientras siga sin tick (igual que avisos.py)
+  const REPETIR = 90;       // minutos (hora y media) entre un aviso y el siguiente mientras siga sin tick (igual que avisos.py)
   const CLAVE_AVISOS = 'mvo:rec-avisos:v2';
   const CLAVE_PUSH = 'mvo:rec-push:v1';          // dirección de la suscripción si este dispositivo recibe avisos del PC
   const CACHE_SW = 'mvo-avisos-organizacion';    // aquí deja la app los ticks de hoy para que sw.js los lea

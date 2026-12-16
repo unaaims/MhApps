@@ -30,7 +30,7 @@ Modulos.inicio = (() => {
   const textoAvisos = () => ({
     pendiente: '<button class="boton-texto" id="rec-activar-avisos" data-accion="rec-avisos">Activar avisos en este dispositivo</button>',
     activados: {
-      push: `<span class="ayuda">Avisos activados: a su hora te aviso aunque la app esté cerrada, y repito cada 30 minutos hasta que lo marques. ${Recordatorios.origen() === 'nube'
+      push: `<span class="ayuda">Avisos activados: a su hora te aviso aunque la app esté cerrada, y repito cada hora y media hasta que lo marques. ${Recordatorios.origen() === 'nube'
         ? 'El servicio de avisos solo guarda las horas, no los nombres.' : 'Salen del PC: tiene que estar encendido.'}</span> <button class="boton-texto" id="rec-probar-aviso" data-accion="rec-probar">Probar aviso</button>`,
       local: Recordatorios.pushPosible()
         ? '<span class="ayuda">Ahora solo te aviso con la app abierta.</span> <button class="boton-texto" id="rec-activar-push" data-accion="rec-avisos">Avisarme también con la app cerrada</button>'

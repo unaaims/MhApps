@@ -111,7 +111,7 @@ await prueba('Validación: solo servicios push conocidos y el plan pierde los t�
   assert.ok(!JSON.stringify(p).includes('Pastilla'), 'el título llega a la nube');
 });
 
-await prueba('Avisa a su hora, repite cada media hora y para con el tick (aunque se marque en otro dispositivo)', async () => {
+await prueba('Avisa a su hora, repite cada hora y media y para con el tick (aunque se marque en otro dispositivo)', async () => {
   const s = await montar();
   const m1 = await movil('iphone'); const m2 = await movil('pc');
   s.moviles.set(m1.endpoint, m1); s.moviles.set(m2.endpoint, m2);
@@ -123,17 +123,19 @@ await prueba('Avisa a su hora, repite cada media hora y para con el tick (aunque
   assert.equal(r.length, 2, 'llega a los dos dispositivos');
   assert.deepEqual(r[0].datos.items, [{ id: 'a', hora: '08:00' }]);
   assert.equal(r[0].datos.fecha, '2026-12-01');
-  assert.equal((await vuelta('08:20')).length, 0, 'repite antes de tiempo');
-  assert.equal((await vuelta(`08:${REPETIR}`)).length, 2);
+  assert.equal(REPETIR, 90, 'repite cada hora y media');
+  assert.equal((await vuelta('08:30')).length, 0, 'repite a la media hora');
+  assert.equal((await vuelta('09:29')).length, 0, 'repite antes de tiempo');
+  assert.equal((await vuelta('09:30')).length, 2, 'no repite a la hora y media');
   r = await vuelta('10:00');
   assert.deepEqual(r[0].datos.items.map((x) => x.id), ['a', 'b'], 'el nuevo sale al momento');
   // El tick se pone en el «PC» (el otro dispositivo, mismo código): para para los dos.
   const p = await s.pedir('/plan', { plan: plan(['a']) }, TOKEN);
   assert.deepEqual(await p.json(), { guardado: true });
-  r = await vuelta('10:30');
+  r = await vuelta('11:30');
   assert.deepEqual(r[0].datos.items.map((x) => x.id), ['b']);
   await s.pedir('/plan', { plan: plan(['a', 'b']) }, TOKEN);
-  assert.equal((await vuelta('11:00')).length, 0, 'todo marcado y sigue avisando');
+  assert.equal((await vuelta('13:00')).length, 0, 'todo marcado y sigue avisando');
   // Día nuevo: vuelve a empezar.
   s.recibidos.length = 0; await comprobar(s.env, a('08:01', '2026-12-02'));
   assert.equal(s.recibidos.length, 2);
@@ -155,10 +157,27 @@ await prueba('Espacios separados, código obligatorio y dispositivos caducados s
   assert.ok(!JSON.stringify(s.env.DB._db.prepare('SELECT * FROM espacios').all()).includes(TOKEN));
   // Un dispositivo que Apple da por desaparecido (410) se borra.
   s.moviles.delete(m1.endpoint);
-  await comprobar(s.env, a('09:31'));
+  await comprobar(s.env, a('10:31'));
   assert.equal(s.env.DB._db.prepare('SELECT COUNT(*) AS n FROM suscripciones WHERE endpoint = ?').get(m1.endpoint).n, 0);
   // Plan de un espacio que no existe: el servicio lo dice para que la app vuelva a apuntarse.
   assert.deepEqual(await (await s.pedir('/plan', { plan: plan() }, b64u(crypto.getRandomValues(new Uint8Array(32))))).json(), { guardado: false });
+});
+
+await prueba('Si el aviso no llega a ningún dispositivo, se reintenta a los 5 minutos y no a la hora y media', async () => {
+  const s = await montar();
+  const m = await movil('rechazo');
+  s.moviles.set(m.endpoint, m);
+  await s.pedir('/suscribir', { suscripcion: m.suscripcion, plan: plan() }, TOKEN);
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{"reason":"BadWebPushTopic"}', { status: 400 });
+  await comprobar(s.env, a('08:00'));
+  globalThis.fetch = real;
+  s.recibidos.length = 0; await comprobar(s.env, a('08:03'));
+  assert.equal(s.recibidos.length, 0, 'reintenta demasiado pronto');
+  await comprobar(s.env, a('08:05'));
+  assert.equal(s.recibidos.length, 1, 'no reintenta a los 5 minutos');
+  s.recibidos.length = 0; await comprobar(s.env, a('08:20'));
+  assert.equal(s.recibidos.length, 0, 'tras llegar, vuelve a esperar la hora y media');
 });
 
 await prueba('Probar aviso, clave pública y CORS', async () => {

@@ -13,7 +13,7 @@ app (móvil) ──código + horas + ticks──▶ Worker (Cloudflare) ──ca
    dispositivos) y le pide al navegador una **suscripción push**: una dirección de Apple/Google y dos claves.
 2. La app manda al Worker la suscripción y el **plan**: ids y horas de los recordatorios y cuáles tienen el tick.
    **Nunca los títulos**: el aviso lleva solo ids y el service worker del móvil pone el nombre.
-3. Cada minuto (Cron Trigger) el Worker mira qué ha llegado a su hora sin tick y avisa. Repite cada 30 minutos
+3. Cada minuto (Cron Trigger) el Worker mira qué ha llegado a su hora sin tick y avisa. Repite cada hora y media (90 minutos)
    hasta que lo marcas. Si lo marcas en otro dispositivo también para, porque comparten el código.
 4. El aviso va **cifrado de extremo a extremo** (RFC 8291): Apple o Google lo transportan pero no pueden leerlo.
 

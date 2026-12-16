@@ -92,7 +92,7 @@ async function avisoDePush(datos) {
   }
   return self.registration.showNotification(faltan.length === 1 ? faltan[0].titulo : `${faltan.length} recordatorios sin marcar`, {
     ...opciones,
-    body: faltan.length === 1 ? `Era a las ${faltan[0].hora}. Te lo repito cada media hora hasta que lo marques.`
+    body: faltan.length === 1 ? `Era a las ${faltan[0].hora}. Te lo repito cada hora y media hasta que lo marques.`
       : faltan.map((r) => `${r.titulo} (${r.hora})`).join(' · '),
   });
 }

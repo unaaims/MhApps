@@ -13,7 +13,8 @@
 // REPETIR minutos hasta que se marca.
 import { cabeceraVapid, cifrar, deB64u } from './webpush.js';
 
-export const REPETIR = 30;
+export const REPETIR = 90;           // minutos (hora y media) entre un aviso y el siguiente mientras siga sin tick
+const REINTENTAR = 5;            // minutos para volver a intentar un aviso que no llegó a ningún dispositivo
 const MAX_SUSCRIPCIONES = 10;      // dispositivos por espacio
 const MAX_RECORDATORIOS = 100;
 const MAX_ESPACIOS = 2000;         // tope de seguridad para el plan gratis: nadie puede llenar la base de datos
@@ -101,7 +102,7 @@ async function enviar(env, s, datos) {
         Authorization: await cabeceraVapid(s.endpoint, JSON.parse(env.VAPID_PRIVADA), env.VAPID_PUBLICA, env.CONTACTO || 'https://unaaims.github.io/MhApps/'),
         'Content-Encoding': 'aes128gcm',
         'Content-Type': 'application/octet-stream',
-        TTL: String(REPETIR * 60),   // si el móvil está apagado, caduca a la media hora (ya llegará el siguiente)
+        TTL: String(REPETIR * 60),   // si el móvil está apagado, caduca a la hora y media (ya llegará el siguiente)
         Urgency: 'high',
         // Sin cabecera Topic: Apple rechazaba «recordatorios» con BadWebPushTopic (aunque cumple el RFC 8030).
       },
@@ -145,8 +146,12 @@ export async function comprobar(env, ahora = Date.now()) {
     if (!salen.length || (!nuevos.length && minuto - ultimo.minuto < REPETIR)) continue;
     const datos = { tipo: 'recordatorios', fecha, items: salen.slice(0, 20) };
     const { results: subs } = await env.DB.prepare('SELECT endpoint, p256dh, auth FROM suscripciones WHERE espacio = ?').bind(e.id).all();
-    await mandar(env, subs, datos);
-    await env.DB.prepare('UPDATE espacios SET enviado = ? WHERE id = ?').bind(JSON.stringify({ fecha, minuto, ids: salen.map((r) => r.id) }), e.id).run();
+    const codigos = await mandar(env, subs, datos);
+    // Solo cuenta como enviado si llegó a algún dispositivo. Si todos fallaron (Apple caído, un rechazo…), no se
+    // espera hora y media: se apunta como si hubiera salido hace (REPETIR - REINTENTAR) minutos, y se reintenta a los REINTENTAR.
+    const llego = codigos.some((c) => c >= 200 && c < 300);
+    const enviado = { fecha, minuto: llego ? minuto : minuto - REPETIR + REINTENTAR, ids: salen.map((r) => r.id) };
+    await env.DB.prepare('UPDATE espacios SET enviado = ? WHERE id = ?').bind(JSON.stringify(enviado), e.id).run();
     enviados.push({ espacio: e.id, datos });
   }
   return enviados;

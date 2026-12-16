@@ -809,7 +809,7 @@ async (page) => {
     await page.click('section[aria-labelledby="h-agenda"] li:has-text("Beber agua") [data-accion="borrar"]');
     igual(await page.locator('section[aria-labelledby="h-agenda"] li:has-text("Beber agua")').count(), 0, 'no se borra el recordatorio');
 
-    // Avisos con la app abierta (sin PC): a su hora avisa, repite cada media hora mientras no tenga el tick; hecho, no avisa.
+    // Avisos con la app abierta (sin PC): a su hora avisa, repite cada hora y media mientras no tenga el tick; hecho, no avisa.
     const avisos = await page.evaluate(() => {
       const salidas = [];
       window.Notification = class { static get permission() { return 'granted'; } constructor(t, o) { salidas.push(o.body); } };
@@ -817,11 +817,13 @@ async (page) => {
       const mk = (hecho, hhmm) => () => ({ hoy: '2026-12-01', hhmm, estado: { recordatorios: [{ id: 'a', titulo: 'Pastilla', hora: '08:00', activo: true }], recordatoriosHechos: hecho ? [{ id: 'a|2026-12-01', rec: 'a', fecha: '2026-12-01' }] : [] } });
       Recordatorios.comprobar(mk(false, '07:59'));   // aún no es la hora: nada
       Recordatorios.comprobar(mk(false, '08:00'));   // primer aviso, a su hora
-      Recordatorios.comprobar(mk(false, '08:10'));   // demasiado pronto
-      Recordatorios.comprobar(mk(false, '08:30'));   // segundo
-      Recordatorios.comprobar(mk(true, '09:00'));    // hecho: nada
-      Recordatorios.comprobar(mk(false, '09:00'));   // tercero
-      Recordatorios.comprobar(mk(false, '12:00'));   // cuarto: no hay límite mientras siga sin tick
+      Recordatorios.comprobar(mk(false, '08:30'));   // demasiado pronto (antes repetía a la media hora)
+      Recordatorios.comprobar(mk(false, '09:29'));   // aún no ha pasado hora y media
+      Recordatorios.comprobar(mk(false, '09:30'));   // segundo, a la hora y media
+      Recordatorios.comprobar(mk(true, '11:00'));    // hecho: nada
+      Recordatorios.comprobar(mk(false, '11:00'));   // tercero
+      Recordatorios.comprobar(mk(false, '12:00'));   // demasiado pronto
+      Recordatorios.comprobar(mk(false, '16:00'));   // cuarto: no hay límite mientras siga sin tick
       localStorage.removeItem('mvo:rec-avisos:v2');
       return salidas;
     });
@@ -830,7 +832,7 @@ async (page) => {
     await reiniciar();
   });
 
-  await prueba('Recordatorios con la app cerrada: el PC avisa a su hora, repite cada media hora y para con el tick', async () => {
+  await prueba('Recordatorios con la app cerrada: el PC avisa a su hora, repite cada hora y media y para con el tick', async () => {
     await reiniciar('#/inicio');
     await page.request.delete(URL + 'api/avisos', { headers: { 'X-MVO': '1' } });
     const ctx = await nuevoContexto({ viewport: { width: 390, height: 844 } });
@@ -861,20 +863,22 @@ async (page) => {
       // Con el permiso ya dado, la app se apunta sola en el PC y lo dice.
       await movil.waitForSelector('#rec-probar-aviso', { timeout: 15000 });
       igual(await movil.evaluate(() => Recordatorios.modoAvisos()), 'push', 'modo de avisos');
-      const noche = await movil.evaluate(() => { const d = new Date(); d.setHours(22, 45, 0, 0); return d.getTime(); });
+      // A las 20:30 ya han pasado su hora la medicación de la mañana y los suplementos (la de la noche es a las 22:30).
+      // Se empieza a esta hora para que las repeticiones (cada hora y media) no se pasen al día siguiente.
+      const tarde = await movil.evaluate(() => { const d = new Date(); d.setHours(20, 30, 0, 0); return d.getTime(); });
       const titulos = (env) => env.flatMap((x) => (x.datos.items || []).map((r) => r.titulo));
-      // A las 22:45 todos los de partida han pasado su hora sin tick: sale un aviso con los tres.
-      let salida = await enviar(noche);
+      let salida = await enviar(tarde);
       igual(salida.length, 1, 'avisos enviados');
       igual(salida[0].endpoint, 'https://web.push.apple.com/prueba-movil', 'a qué dispositivo');
       cierto(titulos(salida).includes('Medicación de la mañana'), `no avisa de lo pendiente: ${titulos(salida)}`);
-      igual((await enviar(noche)).length, 0, 'repite antes de la media hora');
+      igual((await enviar(tarde)).length, 0, 'repite al momento');
+      igual((await enviar(tarde + 31 * 60000)).length, 0, 'repite a la media hora');
       // Con el tick puesto en el móvil, el PC se entera y deja de avisar de ese.
       await movil.check('#chk-rec-rec-despertar');
       await movil.waitForTimeout(1500);
-      salida = await enviar(noche + 31 * 60000);
+      salida = await enviar(tarde + 91 * 60000);
       cierto(salida.length === 1 && !titulos(salida).includes('Medicación de la mañana'), `sigue avisando del marcado: ${titulos(salida)}`);
-      cierto(titulos(salida).includes('Medicación de la noche'), 'deja de avisar de los que siguen sin marcar');
+      cierto(titulos(salida).includes('Suplementos'), 'deja de avisar de los que siguen sin marcar');
       // Lo que se marca en OTRO dispositivo (el PC) también lo para: el plan es de los datos, no del móvil.
       await page.reload();
       await page.waitForSelector('#chk-rec-rec-despertar');
@@ -884,7 +888,7 @@ async (page) => {
       await sincronizado();
       await movil.waitForFunction(() => MVOEstado().recordatorios.every((r) => Recordatorios.delDia(MVOEstado(), Util.ahoraEn(MVOEstado().ajustes.zona).iso).find((x) => x.id === r.id).hecho), null, { timeout: 15000 });
       await page.evaluate(() => new Promise((ok) => setTimeout(ok, 1200)));
-      igual((await enviar(noche + 62 * 60000)).length, 0, 'avisa aunque todo está marcado');
+      igual((await enviar(tarde + 182 * 60000)).length, 0, 'avisa aunque todo está marcado');
       // «Probar aviso» manda uno al momento.
       await movil.click('#rec-probar-aviso');
       await movil.waitForSelector('.tostada:has-text("Aviso de prueba enviado")', { timeout: 5000 });

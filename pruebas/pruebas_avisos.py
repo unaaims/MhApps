@@ -102,14 +102,14 @@ class Calendario(unittest.TestCase):
     def test_avisa_a_su_hora_y_repite_hasta_el_tick(self):
         self.assertEqual(self.avisa("07:59"), [])
         self.assertEqual(self.avisa("08:00"), ["Pastilla"])
-        self.assertEqual(self.avisa("08:20"), [], "antes de la media hora no repite")
-        self.assertEqual(self.avisa("08:30"), ["Pastilla"])
-        self.assertEqual(self.avisa("09:00"), ["Pastilla"])
+        self.assertEqual(self.avisa("08:30"), [], "a la media hora ya no repite")
+        self.assertEqual(self.avisa("09:29"), [], "antes de la hora y media no repite")
+        self.assertEqual(self.avisa("09:30"), ["Pastilla"], "a la hora y media repite")
         self.assertEqual(self.avisa("10:00"), ["Pastilla", "Vitaminas"], "uno nuevo sale en cuanto llega su hora")
         self.av.poner_plan("organizacion|local", {**self.plan, "hechos": {"2026-12-01": ["a"]}})
-        self.assertEqual(self.avisa("10:30"), ["Vitaminas"], "el marcado ya no sale")
+        self.assertEqual(self.avisa("11:30"), ["Vitaminas"], "el marcado ya no sale")
         self.av.poner_plan("organizacion|local", {**self.plan, "hechos": {"2026-12-01": ["a", "b"]}})
-        self.assertEqual(self.avisa("11:00"), [], "con todo marcado, silencio")
+        self.assertEqual(self.avisa("13:00"), [], "con todo marcado, silencio")
         self.assertEqual(self.avisa("23:59"), [])
 
     def test_cada_dia_empieza_de_cero(self):

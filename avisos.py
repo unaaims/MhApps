@@ -10,7 +10,7 @@ ejecuta su código. Lo único que la despierta es un mensaje «push» que le lle
      (p. ej. https://web.push.apple.com/...) y dos claves para cifrar. La app se la manda a este PC.
   2. La app también le manda el «plan»: qué recordatorios hay, a qué hora y cuáles tienen ya el tick.
   3. Un hilo de este servidor mira cada medio minuto la hora. Si un recordatorio ya ha llegado a su hora y no tiene
-     el tick, envía un aviso. Lo repite cada REPETIR minutos hasta que lo marcas (o hasta que acaba el día).
+     el tick, envía un aviso. Lo repite cada REPETIR minutos (hora y media) hasta que lo marcas (o hasta que acaba el día).
   4. El mensaje va CIFRADO de extremo a extremo (RFC 8291): Apple o Google lo transportan pero no pueden leerlo.
 
 Los tres estándares que se implementan aquí (normalmente se usaría la librería pywebpush; aquí no, para que el
@@ -42,7 +42,7 @@ try:
 except ImportError:   # Python < 3.9
     ZoneInfo = None
 
-REPETIR = 30            # minutos entre un aviso y el siguiente mientras siga sin tick
+REPETIR = 90            # minutos (hora y media) entre un aviso y el siguiente mientras siga sin tick
 MAX_SUSCRIPCIONES = 10  # dispositivos por espacio (cuenta o datos del PC)
 MAX_RECORDATORIOS = 200
 CONTACTO = "https://unaaims.github.io/MhApps/"   # «sub» de VAPID: Apple exige una URL o un mailto:
@@ -376,7 +376,7 @@ def enviar_http(suscripcion, datos, vapid, ttl):
         "Authorization": vapid.cabecera(suscripcion["endpoint"]),
         "Content-Encoding": "aes128gcm",
         "Content-Type": "application/octet-stream",
-        "TTL": str(ttl),          # si el móvil está apagado, el aviso caduca a la media hora (ya llegará el siguiente)
+        "TTL": str(ttl),          # si el móvil está apagado, el aviso caduca a la hora y media (ya llegará el siguiente)
         "Urgency": "high",
         # Sin cabecera Topic: Apple la rechazaba con BadWebPushTopic.
     })
