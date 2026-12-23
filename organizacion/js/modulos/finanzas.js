@@ -42,9 +42,31 @@ Modulos.finanzas = (() => {
     return frases.join(' ');
   }
 
-  function resumen(v, ctx) {
+  // El mes día a día: una barra por día con lo gastado. Los días que faltan se quedan en un punto.
+  const fmtDia = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  function mesPorDias(v, hoy) {
+    const n = Util.diasDelMes(v.mes);
+    const dias = Array.from({ length: n }, (_, i) => {
+      const fecha = `${v.mes}-${String(i + 1).padStart(2, '0')}`;
+      const suyos = v.gastos.filter((g) => g.fecha === fecha);
+      return { fecha, i, total: suma(suyos, 'importe'), conceptos: suyos.map((g) => g.concepto).join(', ') };
+    });
+    const max = Math.max(...dias.map((d) => d.total), 1);
+    const barras = dias.map((d) => {
+      const futuro = d.fecha > hoy;
+      const nombre = d.fecha === hoy ? 'Hoy' : fmtDia.format(new Date(`${d.fecha}T12:00:00Z`));
+      const datos = futuro && !d.total ? '' : UI.marca({ x: (d.i + 0.5) / n, g: d.total ? Util.euros(d.total) : 'Nada', t: nombre, n: d.conceptos });
+      return `<i class="mes-dia ${d.total ? '' : 'cero'} ${futuro ? 'futuro' : ''} ${d.fecha === hoy ? 'es-hoy' : ''}" style="--alto:${(d.total / max * 100).toFixed(1)}%" ${datos}></i>`;
+    }).join('');
     return `
-      <section class="tarjeta ancho" aria-labelledby="h-mes">
+      ${UI.explorar({ id: 'mes-dias', lectura: 'lectura-mes', etiqueta: 'Gasto de cada día del mes', n: dias.filter((d) => d.fecha <= hoy || d.total).length, clase: 'mes-dias', cuerpo: `<div class="mes-barras" style="--dias:${n}" aria-hidden="true">${barras}</div>` })}
+      <p class="lectura lectura-linea" id="lectura-mes"><span class="lec-n">Recorre las barras para ver cada día.</span></p>`;
+  }
+
+  function resumen(v, ctx) {
+    const ritmo = v.esActual ? Number(ctx.hoy.slice(8)) / Util.diasDelMes(v.mes) : null;
+    return `
+      <section class="tarjeta lienzo ancho" aria-labelledby="h-mes">
         <div class="tarjeta-cabecera">
           <h2 id="h-mes">Gastado en ${Util.nombreMes(v.mes)}</h2>
           <div class="navegador">
@@ -54,7 +76,9 @@ Modulos.finanzas = (() => {
           </div>
         </div>
         <p class="cifra">${Util.euros(v.total)} <span class="cifra-nota">de ${Util.euros(v.presupuesto)} presupuestados</span></p>
-        ${UI.barra(v.presupuesto ? v.total / v.presupuesto : 0, v.total > v.presupuesto)}
+        <div class="con-ritmo" ${ritmo !== null && v.presupuesto ? `style="--ritmo:${(ritmo * 100).toFixed(1)}%"` : ''}>${UI.barra(v.presupuesto ? v.total / v.presupuesto : 0, v.total > v.presupuesto)}</div>
+        ${ritmo !== null && v.presupuesto ? '<p class="ritmo-nota">La raya marca por dónde irías gastando lo mismo cada día.</p>' : ''}
+        ${v.gastos.length ? mesPorDias(v, ctx.hoy) : ''}
         <p class="consejo">${consejo(v, ctx) || 'Aún no hay gastos este mes. Añade el primero para ver cómo vas.'}</p>
       </section>`;
   }

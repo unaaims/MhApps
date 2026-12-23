@@ -292,14 +292,52 @@ Modulos.inicio = (() => {
     return items.sort((a, b) => a.orden.localeCompare(b.orden));
   }
 
-  const filaHora = (x) => `
-    <li class="hoy-fila area-${e(x.area)} ${x.hecho ? 'hecha' : ''}">
+  const filaHora = (x, i, siguiente) => `
+    <li class="hoy-fila area-${e(x.area)} ${x.hecho ? 'hecha' : ''}" data-i="${i}" ${x === siguiente ? 'data-siguiente' : ''}>
       <span class="hoy-hora ${x.hora.length > 5 ? 'dia' : ''}">${e(x.hora)}${x.fin ? `<small>${e(x.fin)}</small>` : ''}</span>
       <div class="fila-cuerpo">
         <p class="fila-titulo"><span>${e(x.titulo)}${x.enCurso ? '<span class="hoy-ahora">Ahora</span>' : ''}</span></p>
         <p class="fila-meta">${e(x.meta)}</p>
       </div>
     </li>`;
+
+  // «En 25 min», «En 3 h 10 min», «Hace 2 h»: cuánto falta (o hace) para una hora de hoy.
+  function distancia(hora, ahora) {
+    const min = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+    const n = min(hora) - min(ahora);
+    if (n === 0) return 'Ahora mismo';
+    const h = Math.floor(Math.abs(n) / 60);
+    const m = Math.abs(n) % 60;
+    return `${n > 0 ? 'En' : 'Hace'} ${[h ? `${h} h` : '', m ? `${m} min` : ''].filter(Boolean).join(' ')}`;
+  }
+
+  // La línea del día: lo que tiene hora, colocado a escala, con lo que ya ha pasado del día relleno.
+  // Arriba van los eventos y debajo, más pequeños, los recordatorios.
+  function lineaDelDia(horas, { estado, hoy, hhmm: ahora }) {
+    const enHoras = (h) => Number(h.slice(0, 2)) + Number(h.slice(3, 5)) / 60;
+    const eventos = horas.map((x, i) => ({ ...x, i })).filter((x) => x.orden);
+    const recs = Recordatorios.delDia(estado, hoy);
+    const todas = [...eventos.map((x) => enHoras(x.orden)), ...recs.map((r) => enHoras(r.hora)), enHoras(ahora)];
+    const desde = Math.min(7, Math.floor(Math.min(...todas)));
+    const hasta = 24;
+    const pos = (h) => (h - desde) / (hasta - desde);
+    const pct = (h) => `${(pos(h) * 100).toFixed(2)}%`;
+    const marcas = eventos.map((x) => {
+      const ini = enHoras(x.orden);
+      const fin = x.fin && x.fin > x.orden ? enHoras(x.fin) : 0;
+      const nota = [x.hecho ? 'Hecho' : distancia(x.orden, ahora), x.meta].join(' · ');
+      return `<i class="linea-ev ${x.hecho ? 'hecha' : ''} ${fin ? 'dura' : ''}" style="left:${pct(ini)}${fin ? `;width:${((fin - ini) / (hasta - desde) * 100).toFixed(2)}%` : ''}" ${UI.marca({ x: pos(ini), g: x.hora, t: x.titulo, n: nota, i: x.i })}></i>`;
+    }).join('') + recs.map((r) => {
+      const ini = enHoras(r.hora);
+      const nota = r.hecho ? 'Recordatorio hecho' : r.hora < ahora ? 'Recordatorio atrasado' : `${distancia(r.hora, ahora)} · Recordatorio`;
+      return `<i class="linea-rec ${r.hecho ? 'hecha' : ''}" style="left:${pct(ini)}" ${UI.marca({ x: pos(ini), g: r.hora, t: r.titulo, n: nota })}></i>`;
+    }).join('');
+    const rotulos = [8, 12, 16, 20].map((h) => `<span style="left:${pct(h)}">${h}</span>`).join('');
+    return UI.explorar({
+      id: 'linea-dia', lectura: 'lectura-hoy', etiqueta: 'La línea del día', n: eventos.length + recs.length, clase: 'linea',
+      cuerpo: `<div class="linea-pista" aria-hidden="true"><b class="linea-pasado" style="width:${pct(enHoras(ahora))}"></b>${marcas}<b class="linea-ahora" style="left:${pct(enHoras(ahora))}"></b></div><div class="linea-horas" aria-hidden="true">${rotulos}</div>`,
+    });
+  }
 
   // Lo que no puede esperar: tareas vencidas, de hoy o de prioridad alta, recordatorios atrasados y los avisos de hoy y mañana.
   // (El entreno que toca está en el «Hoy» de MhFitness.)
@@ -335,9 +373,6 @@ Modulos.inicio = (() => {
     // Frase de resumen generada con plantilla a partir de lo que hay hoy.
     const siguiente = horas.find((x) => !x.hecho && x.orden && x.orden >= ahora);
     const frases = [];
-    frases.push(horas.length
-      ? `Hoy tienes ${Util.plural(horas.length, 'evento', 'eventos')}${siguiente ? `; el siguiente es ${siguiente.clases ? `${e(siguiente.titulo)} de ${e(siguiente.meta)}` : `«${e(siguiente.titulo)}»`} a las ${siguiente.hora}` : ''}.`
-      : 'Hoy no tienes eventos.');
     if (urgentes.length) frases.push(`Te quedan ${Util.plural(urgentes.length, 'tarea', 'tareas')} que no pueden esperar${nVenc ? `, ${nVenc === 1 ? '1 ya vencida' : `${nVenc} ya vencidas`}` : ''}.`);
     else if (nPend) frases.push(`Tienes ${Util.plural(nPend, 'tarea pendiente', 'tareas pendientes')}, ninguna urgente.`);
     else frases.push('No te queda ninguna tarea pendiente.');
@@ -364,25 +399,26 @@ Modulos.inicio = (() => {
     ].filter(Boolean);
 
     return `
-      <section class="tarjeta hoy ancho" aria-labelledby="h-hoy">
-        <div class="tarjeta-cabecera"><h2 id="h-hoy">Hoy</h2></div>
-        <p class="hoy-lead">${frases.join(' ')}</p>
+      <section class="hoy ancho" aria-labelledby="h-hoy">
+        <div class="tarjeta lienzo hoy-dia">
+        <h2 id="h-hoy">Hoy</h2>
+        <p class="lectura" id="lectura-hoy">${siguiente
+    ? `<span class="lec-g">${e(siguiente.hora)}</span><span class="lec-t">${e(siguiente.titulo)}</span><span class="lec-n">${distancia(siguiente.orden, ahora)} · ${e(siguiente.meta)}</span>`
+    : `<span class="lec-g">Libre</span><span class="lec-t">${horas.length ? 'Ya no te queda nada con hora' : 'Hoy no tienes nada con hora'}</span><span class="lec-n">${horas.length ? 'Lo de hoy está abajo por si quieres repasarlo' : 'Añade un evento y aparecerá en la línea del día'}</span>`}</p>
+        ${lineaDelDia(horas, ctx)}
+        ${horas.length ? `<ol class="billetes" data-par="linea-dia" aria-label="Con hora">${horas.map((x, i) => filaHora(x, i, siguiente)).join('')}</ol>` : ''}
         <p class="hoy-cifras" aria-label="Resumen de hoy">
           <span data-hoy="eventos"><b>${horas.length}</b> ${horas.length === 1 ? 'evento' : 'eventos'}</span>
           <span data-hoy="pendientes"><b>${nPend}</b> ${nPend === 1 ? 'pendiente' : 'pendientes'}</span>
           <span data-hoy="vencidas" class="${nVenc ? 'alerta' : ''}"><b>${nVenc}</b> ${nVenc === 1 ? 'vencida' : 'vencidas'}</span>
           <span data-hoy="hecho"><b>${pct}%</b> hecho hoy</span>
         </p>
-        <div class="hoy-cols">
-          <div class="hoy-col">
-            <h3 class="titulo-seccion">Con hora</h3>
-            ${horas.length ? `<ol class="lista">${horas.map(filaHora).join('')}</ol>` : UI.vacio('Nada con hora hoy.')}
-          </div>
-          <div class="hoy-col">
-            <h3 class="titulo-seccion">Por hacer</h3>
+        </div>
+        <div class="tarjeta hoy-hacer">
+            <h3 class="titulo-tarjeta">Por hacer</h3>
+            <p class="ayuda hoy-lead">${frases.join(' ')}</p>
             ${filasHacer.length ? `<ul class="lista">${filasHacer.join('')}</ul>` : UI.vacio('Nada urgente. Lo que venza hoy aparecerá aquí.')}
             ${resto > 0 ? `<p class="ayuda hoy-resto">Y ${Util.plural(resto, 'tarea más', 'tareas más')} en Tareas.</p>` : ''}
-          </div>
         </div>
       </section>`;
   }

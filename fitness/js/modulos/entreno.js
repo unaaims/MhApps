@@ -332,7 +332,7 @@ Modulos.entreno = (() => {
     if (!x) {
       return `
         ${UI.cabecera({ titulo: 'Sesión de fuerza', subtitulo: 'Ejercicios y series', extra: volver })}
-        <section class="tarjeta">${UI.vacio('No hay ninguna sesión en curso. Empieza una desde Salud.')}</section>`;
+        <section class="tarjeta">${UI.vacio('No hay ninguna sesión en curso. Empieza una y apunta aquí tus series: el descanso se cronometra solo.')}<button class="boton boton-primario" id="btn-empezar-aqui" data-accion="ent-empezar">Empezar sesión</button></section>`;
     }
     const ejs = x.ejercicios || [];
     const anterior = [...estado.entrenos].reverse().find((q) => q.id !== x.id && q.ejercicios && q.ejercicios.length);

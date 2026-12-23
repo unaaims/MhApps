@@ -87,6 +87,7 @@ const Nucleo = (() => {
     function pintar({ cambioDeRuta = false, foco = null } = {}) {
       const focoId = foco || (main.contains(document.activeElement) ? document.activeElement.id : null);
       if (cambioDeRuta) anillos = {};
+      const sitios = cambioDeRuta ? null : Gestos.medir(main);   // dónde estaba cada fila, para deslizarla a su sitio nuevo
 
       const desplazamiento = $('#cal-tira')?.scrollLeft || 0;   // la tira del calendario no debe volver al principio
       main.innerHTML = avisoConexion() + (estado.ajustes.porEmpezar ? bienvenida() : Modulos[ruta].pintar(contexto()));
@@ -95,9 +96,10 @@ const Nucleo = (() => {
       main.classList.remove('cambio');
       if (cambioDeRuta) { void main.offsetWidth; main.classList.add('cambio'); }
 
-      const nav = UI.navegacion(ruta);
-      $('#nav-lateral').innerHTML = nav;
-      $('#nav-inferior').innerHTML = nav;
+      UI.navegacion($('#nav-lateral'), ruta);
+      UI.navegacion($('#nav-inferior'), ruta);
+      Gestos.preparar(main);
+      if (sitios) Gestos.deslizar(main, sitios);
       document.title = ruta === INICIO ? TITULOS[INICIO] : `${TITULOS[ruta]} · ${TITULOS[INICIO]}`;
 
       animarAnillos();
@@ -522,6 +524,7 @@ const Nucleo = (() => {
     // "toggle" no burbujea: se escucha en captura para recordar si una lista desplegable está abierta.
     document.addEventListener('toggle', (ev) => { gancho('alPlegar', ev.target, h); }, true);
 
+    Gestos.hoja(dialogo);
     // Clic en el fondo del diálogo: cerrar.
     dialogo.addEventListener('click', (ev) => { if (ev.target === dialogo) cerrarDialogo(); });
     dialogo.addEventListener('close', () => {
@@ -532,7 +535,10 @@ const Nucleo = (() => {
     });
 
     window.addEventListener('hashchange', () => {
+      const anterior = UI.indiceNav(ruta);
       ruta = leerRuta();
+      // La pantalla nueva entra desde el lado en que está su apartado en la barra.
+      main.style.setProperty('--lado', Math.sign(UI.indiceNav(ruta) - anterior));
       pintar({ cambioDeRuta: true });
       window.scrollTo(0, 0);
       main.focus({ preventScroll: true });

@@ -185,8 +185,8 @@ async (page) => {
     await page.fill('#c-nombre', 'Prueba');
     await guardar();
     cierto((await page.textContent('h1')).endsWith(', Prueba'), 'el nombre no aparece en el saludo');
-    igual(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(23, 18, 15)', 'fondo oscuro');
-    igual(await page.evaluate(() => getComputedStyle(document.querySelector('.tarjeta:not(.matutino)')).backgroundColor), 'rgb(32, 26, 22)', 'tarjetas oscuras');
+    igual(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(15, 20, 48)', 'fondo oscuro');
+    igual(await page.evaluate(() => getComputedStyle(document.querySelector('.tarjeta:not(.lienzo)')).backgroundColor), 'rgb(26, 33, 69)', 'tarjetas oscuras');
     igual(await page.$$eval('#btn-tema', (n) => n.length), 0, 'no debe haber botón de tema');
   });
 
@@ -1878,8 +1878,8 @@ async (page) => {
       await page.waitForTimeout(200);
       igual(await page.getAttribute(`#nav-inferior a[href="#/${r}"]`, 'aria-current'), 'page', `sección ${r} activa`);
       await sinDesborde();
-      // La tira del calendario se desplaza a propósito: lo que hay dentro no cuenta.
-      const fuera = await page.$$eval('main *', (n) => n.filter((x) => !x.closest('.cal-tira') && x.getBoundingClientRect().right > innerWidth + 1).length);
+      // Las tiras del calendario y de los billetes de «Hoy» se desplazan a propósito: lo que hay dentro no cuenta.
+      const fuera = await page.$$eval('main *', (n) => n.filter((x) => !x.closest('.cal-tira, .billetes') && x.getBoundingClientRect().right > innerWidth + 1).length);
       igual(fuera, 0, `elementos que se salen en ${r}`);
     }
     }
@@ -1891,6 +1891,52 @@ async (page) => {
     cierto(d.left >= 0 && d.right <= 375, 'el diálogo se sale de la pantalla');
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  await prueba('Gestos: la línea del día y las gráficas se recorren con teclado y ratón, y vuelven a su sitio al salir', async () => {
+    usar('organizacion');
+    await reiniciar();
+    const lectura = () => page.innerText('#lectura-hoy');
+    const inicial = await lectura();
+    await page.focus('#linea-dia');
+    await page.keyboard.press('Home');
+    const primera = await lectura();
+    await page.keyboard.press('End');
+    const ultima = await lectura();
+    cierto(primera !== ultima, 'Inicio y Fin dan la misma lectura');
+    cierto(ultima.includes((await page.getAttribute('#linea-dia', 'aria-valuetext')).split(', ')[1]), 'el texto accesible no dice lo mismo que la lectura');
+    await page.focus('#btn-anadir');
+    igual(await lectura(), inicial, 'al salir no vuelve la lectura inicial');
+    await page.click('#nav-lateral a[href="#/finanzas"]');
+    const antes = await page.innerText('#lectura-mes');
+    const barra = page.locator('#mes-dias [data-x]').first();
+    await barra.hover({ force: true });
+    cierto((await page.innerText('#lectura-mes')) !== antes, 'recorrer las barras del mes no cambia la lectura');
+  });
+
+  await prueba('Gestos: en táctil, Editar y Borrar se abren con «⋯» y la hoja se cierra arrastrándola', async () => {
+    const ctx = await page.context().browser().newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'es-ES', timezoneId: 'Europe/Madrid', serviceWorkers: 'block' });
+    try {
+      await ctx.addInitScript(() => localStorage.setItem('mvo:ejemplo', '1'));
+      const movil = await ctx.newPage();
+      await movil.goto(URL);
+      const fila = movil.locator('section[aria-labelledby="h-tareas"] .fila:has(.mas-opciones)').first();
+      cierto(!(await fila.locator('.borrar').isVisible()), 'Borrar se ve sin abrir la fila');
+      await fila.locator('.mas-opciones').tap();
+      cierto(await fila.locator('.borrar').isVisible(), '«⋯» no enseña Borrar');
+      igual(await fila.locator('.mas-opciones').getAttribute('aria-expanded'), 'true', 'aria-expanded');
+
+      await movil.tap('#btn-anadir');
+      await movil.waitForSelector('#dialogo[open]');
+      await movil.waitForTimeout(500);
+      const y = (await movil.locator('#dialogo').boundingBox()).y + 14;
+      const cdp = await ctx.newCDPSession(movil);
+      const toque = (type, dy) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 195, y: y + dy }] });
+      await toque('touchStart', 0);
+      for (let i = 1; i <= 8; i++) await toque('touchMove', i * 25);
+      await toque('touchEnd');
+      await movil.waitForSelector('#dialogo', { state: 'hidden' });
+    } finally { await ctx.close(); }
   });
 
   await prueba('Teclado: Escape cierra el diálogo y devuelve el foco; los controles tienen nombre', async () => {

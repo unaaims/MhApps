@@ -288,6 +288,7 @@ mi-vida-organizada/
 │       ├── calendario.js   Eventos de Notion Calendar: carga, copia local y agrupación por días
 │       ├── archivos.js     Archivos adjuntos de Documentos en IndexedDB (cifrados con cuenta)
 │       ├── documentos.js   La pantalla Documentos de las dos apps: buscar, adjuntar, abrir, escribir
+│       ├── gestos.js       Lo que se toca y se arrastra: gráficas que se recorren, filas, hoja del móvil y listas
 │       └── ui.js           Piezas compartidas: iconos, cabecera, anillos, barras, campos, navegación
 ├── organizacion/           MhVida
 │   ├── index.html, manifest.webmanifest, sw.js, iconos/

@@ -54,7 +54,7 @@ Decisiones abiertas:
 
 ## Brand Commitments
 
-- Nombres: **MhVida** y **MhFitness** (la «h» va a propósito). Mismo tema oscuro; cambia el acento (ámbar MhVida, verde MhFitness).
+- Nombres: **MhVida** y **MhFitness** (la «h» va a propósito). Siempre oscuras, con la misma letra y las mismas formas; cada una tiene su fondo y su color (noche y ámbar en MhVida, bosque y verde en MhFitness).
 - Voz: cercana y directa, de tú, sin tecnicismos. Los mensajes dicen qué pasa y qué hacer.
 - Modo oscuro permanente.
 

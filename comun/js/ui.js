@@ -29,6 +29,9 @@ const UI = (() => {
     cita: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     documento: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>',
     nota: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/>',
+    opciones: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
+    receta: '<circle cx="9.5" cy="13" r="6.5"/><path d="M14.6 8.4L21 3"/><circle cx="9.5" cy="13" r="2.2"/>',
+    dieta: '<path d="M3 12h18a9 9 0 0 1-5 7.5V21H8v-1.5A9 9 0 0 1 3 12z"/><path d="M12 12c0-4 2-7 6-8 .5 3.5-1 6.5-4 8M9 12c0-2.5-1-4.5-3.5-5.5"/>',
     subir: '<path d="M6 15l6-6 6 6"/>',
     bajar: '<path d="M6 9l6 6 6-6"/>',
     anterior: '<path d="M15 6l-6 6 6 6"/>',
@@ -50,8 +53,22 @@ const UI = (() => {
   // «hijas»: pantallas que no salen en la navegación y cuelgan de esta sección.
   let NAV = [];
   const ponerNavegacion = (lista) => { NAV = lista || []; };
-  const navegacion = (rutaActual) => NAV.map((n) => `
-    <a class="nav-enlace" href="#/${n.ruta}" ${n.ruta === rutaActual || (n.hijas || []).includes(rutaActual) ? 'aria-current="page"' : ''}>${icono(n.icono || n.ruta)}<span>${n.nombre}</span></a>`).join('');
+  const indiceNav = (ruta) => NAV.findIndex((n) => n.ruta === ruta || (n.hijas || []).includes(ruta));
+
+  // Los enlaces se crean una sola vez y luego solo cambia cuál está activo: así el fondo del activo (que el CSS
+  // coloca con --i y --n) se desliza de uno a otro.
+  function navegacion(contenedor, rutaActual) {
+    const activo = indiceNav(rutaActual);
+    if (contenedor.children.length !== NAV.length) {
+      contenedor.innerHTML = NAV.map((n) => `<a class="nav-enlace" href="#/${n.ruta}">${icono(n.icono || n.ruta)}<span>${n.nombre}</span></a>`).join('');
+      contenedor.style.setProperty('--n', NAV.length);
+    }
+    contenedor.style.setProperty('--i', Math.max(0, activo));
+    [...contenedor.children].forEach((a, i) => {
+      if (i === activo) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+  }
 
   // "accion" es el HTML del botón principal de la pantalla (opcional).
   function cabecera({ titulo, subtitulo, extra = '', accion = '' }) {
@@ -114,7 +131,7 @@ const UI = (() => {
     `<button class="boton-texto" id="btn-anadir-${tipo}" data-accion="anadir" data-tipo="${tipo}">${icono('mas')}${texto}</button>`;
 
   const botonEditar = (form, id, nombre) =>
-    `<button class="boton-mini" id="ed-${e(form)}-${e(id)}" data-accion="editar" data-form="${e(form)}" data-id="${e(id)}" aria-label="Editar: ${e(nombre)}">${icono('editar')}</button>`;
+    `<button class="boton-mini editar" id="ed-${e(form)}-${e(id)}" data-accion="editar" data-form="${e(form)}" data-id="${e(id)}" aria-label="Editar: ${e(nombre)}">${icono('editar')}</button>`;
 
   // "foco" es el id del control que recibe el foco tras borrar.
   const botonBorrar = (coleccion, id, nombre, mensaje, foco) =>
@@ -122,6 +139,13 @@ const UI = (() => {
 
   const etiqueta = (texto, area) => `<span class="etiqueta area-${e(area)}">${e(texto)}</span>`;
   const iconoFila = (nombre, area) => `<span class="fila-icono area-${e(area)}">${icono(nombre)}</span>`;
+
+  // Zona que se recorre con el dedo, el ratón o las flechas (ver comun/js/gestos.js). «n» es cuántas marcas lleva dentro.
+  const explorar = ({ id, lectura, etiqueta: nombre, n, clase = '', cuerpo }) =>
+    `<div class="explorar ${clase}" id="${id}" data-explorar="${lectura}" role="slider" tabindex="0" aria-label="${nombre}" aria-valuemin="1" aria-valuemax="${Math.max(1, n)}" aria-valuenow="1" aria-valuetext="Usa las flechas para recorrerlo">${cuerpo}</div>`;
+  const marca = ({ x, g, t = '', n = '', i = '' }) =>
+    `data-x="${Number(x).toFixed(4)}" data-g="${e(g)}" data-t="${e(t)}" data-n="${e(n)}" data-i="${e(i)}"`;
+
   const vacio = (texto) => `<p class="vacio">${texto}</p>`;
 
   // ----- Formularios -----
@@ -146,7 +170,7 @@ const UI = (() => {
   const dosColumnas = (...campos) => `<div class="campos-2">${campos.join('')}</div>`;
 
   return {
-    e, icono, ponerNavegacion, navegacion, cabecera, botonPrincipal, CIRCUNFERENCIA, anillo, dato, barra, tarjeta,
+    e, icono, ponerNavegacion, navegacion, indiceNav, explorar, marca, cabecera, botonPrincipal, CIRCUNFERENCIA, anillo, dato, barra, tarjeta,
     botonAnadir, botonEditar, botonBorrar, etiqueta, iconoFila, vacio,
     opciones, campo, texto, fecha, cantidad, selector, dosColumnas,
   };

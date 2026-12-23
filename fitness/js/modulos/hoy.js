@@ -3,30 +3,32 @@
 Modulos.hoy = (() => {
   const { e, icono } = UI;
 
-  // El entreno de hoy: empezar la rutina que toca, registrar uno suelto, o nada si es día de descanso.
-  function entreno(s) {
-    if (!s.toca) {
-      return `
-        <li class="fila">
-          ${UI.iconoFila('entreno', 'salud')}
-          <div class="fila-cuerpo">
-            <p class="fila-titulo">Hoy es día de descanso</p>
-            <p class="fila-meta"><span>Plan de la semana: ${e(s.hechos)} de ${e(s.objetivo)}</span></p>
-          </div>
-          <div class="fila-acciones"><button class="boton-texto" id="hoy-registrar-entreno" data-accion="anadir" data-tipo="entreno">Registrar</button></div>
-        </li>`;
-    }
+  // La barra de la semana: un par de discos por cada entreno del plan. Los hechos están cargados; los que
+  // faltan, dibujados solo con su contorno.
+  function barraDiscos(hechos, objetivo) {
+    const n = Math.min(7, Math.max(1, Math.round(objetivo), hechos));
+    const ancho = 15, hueco = 4, medio = 170, tope = 46;
+    const discos = Array.from({ length: n }, (_, i) => {
+      const alto = 104 - i * 9;
+      const puesto = i < hechos;
+      const x = tope + i * (ancho + hueco);
+      const disco = (dir) => `<rect class="disco ${puesto ? 'puesto' : ''}" style="--k:${i};--dir:${dir}" x="${(dir > 0 ? medio + x : medio - x - ancho).toFixed(1)}" y="${(60 - alto / 2).toFixed(1)}" width="${ancho}" height="${alto}" rx="5"/>`;
+      return disco(1) + disco(-1);
+    }).join('');
     return `
-      <li class="fila ${s.hechoHoy ? 'hecha' : ''}">
-        ${UI.iconoFila('entreno', 'salud')}
-        <div class="fila-cuerpo">
-          <p class="fila-titulo">${s.hechoHoy ? 'Entreno de hoy hecho' : `Hoy toca ${e(s.toca.toLowerCase())}`}</p>
-          <p class="fila-meta"><span>Plan de la semana: ${e(s.hechos)} de ${e(s.objetivo)}</span></p>
-        </div>
-        <div class="fila-acciones">${s.hechoHoy ? '' : s.rutinaId
-    ? `<button class="boton-texto" id="hoy-empezar-rutina" data-accion="ent-empezar-rutina" data-id="${e(s.rutinaId)}">Empezar</button>`
-    : '<button class="boton-texto" id="hoy-registrar-entreno" data-accion="anadir" data-tipo="entreno">Registrar</button>'}</div>
-      </li>`;
+      <svg class="barra-discos" viewBox="0 0 340 120" role="img" aria-label="${Util.plural(hechos, 'entreno hecho', 'entrenos hechos')} de ${objetivo} esta semana">
+        <rect class="barra-eje" x="2" y="56" width="336" height="8" rx="4"/>
+        <rect class="barra-tope" x="${medio + tope - 9}" y="48" width="6" height="24" rx="2"/><rect class="barra-tope" x="${medio - tope + 3}" y="48" width="6" height="24" rx="2"/>
+        ${discos}
+      </svg>`;
+  }
+
+  // El botón de hoy: empezar la rutina que toca o registrar un entreno suelto.
+  function botonEntreno(s) {
+    if (s.toca && s.hechoHoy) return '';
+    return s.toca && s.rutinaId
+      ? `<button class="boton boton-tinta" id="hoy-empezar-rutina" data-accion="ent-empezar-rutina" data-id="${e(s.rutinaId)}">${icono('entreno')}Empezar</button>`
+      : `<button class="boton boton-tinta" id="hoy-registrar-entreno" data-accion="anadir" data-tipo="entreno">${icono('mas')}Registrar entreno</button>`;
   }
 
   // Cada sección con el dato que más importa hoy (mismo estilo que «Tus secciones» de MhVida).
@@ -61,12 +63,12 @@ Modulos.hoy = (() => {
         fraccion: s.kcalDia ? s.kcal / s.kcalDia : 0,
       }),
       menu && fila({
-        ruta: 'dietas', nombre: 'Dietas', area: 'salud', ic: 'comida',
+        ruta: 'dietas', nombre: 'Dietas', area: 'salud', ic: 'dieta',
         dato: `Hoy: <b>${e(menu.nombre.toLowerCase())}${menu.variante ? ` ${e(menu.variante)}` : ''}</b>`,
         sub: `${Util.numero(menu.kcal)} kcal en el menú de hoy`,
       }),
       fila({
-        ruta: 'recetas', nombre: 'Recetas', area: 'personal', ic: 'nota',
+        ruta: 'recetas', nombre: 'Recetas', area: 'personal', ic: 'receta',
         dato: `<b>${Util.plural(nRecetas, 'receta', 'recetas')}</b> guardadas`,
         sub: 'Con sus macros y el enlace al vídeo',
       }),
@@ -87,10 +89,13 @@ Modulos.hoy = (() => {
     accion: UI.botonPrincipal('entreno', 'Añadir', { rapido: true }),
   })}
       <div class="rejilla">
-        <section class="tarjeta hoy ancho" aria-labelledby="h-hoy">
-          <div class="tarjeta-cabecera"><h2 id="h-hoy">Hoy</h2></div>
-          <p class="hoy-lead">${frase} Llevas ${Util.numero(s.kcal)} de ${Util.numero(s.kcalDia)} kcal.</p>
-          <ul class="lista">${entreno(s)}</ul>
+        <section class="tarjeta lienzo hoy-gimnasio ancho" aria-labelledby="h-hoy">
+          <h2 id="h-hoy" class="hoy-titular">${frase}</h2>
+          ${barraDiscos(s.hechos, s.objetivo)}
+          <div class="hoy-gimnasio-pie">
+            <p>Llevas <b>${e(s.hechos)} de ${e(s.objetivo)}</b> entrenos esta semana y <b>${Util.numero(s.kcal)}</b> de ${Util.numero(s.kcalDia)} kcal hoy.</p>
+            ${botonEntreno(s)}
+          </div>
         </section>
         ${secciones(s, ctx)}
       </div>`;

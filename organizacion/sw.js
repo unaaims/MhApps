@@ -9,10 +9,10 @@
 const CACHE = 'mvo-organizacion-v1';
 const PROPIA = (k) => k.startsWith('mvo-organizacion-') || k.startsWith('mvo-app-');   // las suyas y las de antes de separar
 const ARCHIVOS = [
-  './', 'index.html', 'manifest.webmanifest', '../comun/css/estilos.css', '../comun/css/fuentes/literata-normal.woff2',
-  '../comun/css/fuentes/literata-cursiva.woff2', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png',
+  './', 'index.html', 'manifest.webmanifest', '../comun/css/estilos.css', '../comun/css/fuentes/mona-sans.woff2',
+  'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png',
   '../comun/js/utilidades.js', '../comun/js/cuentas.js', 'js/datos.js', '../comun/js/servidor.js', '../comun/js/sincro.js', '../comun/js/archivos.js',
-  '../comun/js/calendario.js', '../comun/js/ui.js', 'js/modulos/panel.js', 'js/modulos/finanzas.js', '../comun/js/documentos.js',
+  '../comun/js/calendario.js', '../comun/js/ui.js', '../comun/js/gestos.js', 'js/modulos/panel.js', 'js/modulos/finanzas.js', '../comun/js/documentos.js',
   'js/modulos/viajes.js', 'js/recordatorios.js', '../comun/js/nucleo.js', 'js/app.js',
 ];
 

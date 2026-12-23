@@ -139,7 +139,7 @@ Modulos.salud = (() => {
         </li>`;
     }).join('');
     return UI.tarjeta({
-      id: 'plan', titulo: 'Plan de la semana', clase: 'ancho',
+      id: 'plan', titulo: 'Plan de la semana', clase: 'ancho lienzo',
       accion: `<button class="boton-texto" id="btn-anadir-objetivos" data-accion="anadir" data-tipo="objetivos">${icono('editar')}Objetivos</button>`,
       cuerpo: `<ol class="semana">${dias}</ol><p class="consejo">${mensaje}</p>`,
     });
@@ -168,7 +168,7 @@ Modulos.salud = (() => {
       </li>`;
     }).join('');
     return UI.tarjeta({
-      id: 'entrenos', titulo: 'Entrenos recientes',
+      id: 'entrenos', titulo: 'Entrenos recientes', clase: 'ancho',
       accion: `<div class="navegador"><button class="boton-texto" id="btn-empezar-sesion" data-accion="ent-empezar" aria-label="Empezar una sesión de fuerza">${icono('entreno')}Sesión</button>${UI.botonAnadir('entreno', 'Entreno')}</div>`,
       cuerpo: filas ? `<ul class="lista">${filas}</ul>` : UI.vacio('Aún no hay entrenos. Empieza una sesión de fuerza o apunta uno rápido, y se marcará en el plan de la semana.'),
     });
@@ -182,11 +182,14 @@ Modulos.salud = (() => {
     const rango = max - min || 1;
     const x = (i) => margen + (i * (ancho - 2 * margen)) / (puntos.length - 1);
     const y = (kg) => margen + (1 - (kg - min) / rango) * (alto - 2 * margen);
-    return `
-      <svg class="grafica" viewBox="0 0 ${ancho} ${alto}" role="img" aria-label="Mejor peso en ${e(nombre)}: de ${Modulos.entreno.fmt(puntos[0].kg)} a ${Modulos.entreno.fmt(puntos[puntos.length - 1].kg)} kg.">
+    return UI.explorar({
+      id: 'grafica-progreso', lectura: 'lectura-progreso', etiqueta: `Mejor peso en ${e(nombre)}, sesión a sesión`, n: puntos.length, clase: 'explorar-grafica',
+      cuerpo: `
+      <svg class="grafica" viewBox="0 0 ${ancho} ${alto}" aria-hidden="true">
         <polyline class="grafica-linea" points="${puntos.map((p, i) => `${x(i).toFixed(1)},${y(p.kg).toFixed(1)}`).join(' ')}"/>
-        ${puntos.map((p, i) => `<circle class="grafica-punto" cx="${x(i).toFixed(1)}" cy="${y(p.kg).toFixed(1)}" r="${i === puntos.length - 1 ? 4.5 : 3}"/>`).join('')}
-      </svg>`;
+        ${puntos.map((p, i) => `<circle class="grafica-punto" cx="${x(i).toFixed(1)}" cy="${y(p.kg).toFixed(1)}" r="${i === puntos.length - 1 ? 4.5 : 3}" ${UI.marca({ x: x(i) / ancho, g: `${Modulos.entreno.fmt(p.kg)} kg`, t: `× ${p.reps}`, n: Util.fechaCorta(p.fecha) })}/>`).join('')}
+      </svg>`,
+    }) + `<p class="lectura lectura-linea" id="lectura-progreso"><span class="lec-n">De ${Modulos.entreno.fmt(puntos[0].kg)} a ${Modulos.entreno.fmt(puntos[puntos.length - 1].kg)} kg. Recorre la línea.</span></p>`;
   }
 
   function progreso({ estado, ui }) {
@@ -360,7 +363,7 @@ Modulos.salud = (() => {
     }).join('');
     const sinMacros = !MACROS.some(([k]) => v.macrosHoy[k] > 0);
     return UI.tarjeta({
-      id: 'comidas', titulo: 'Comidas de hoy',
+      id: 'comidas', titulo: 'Comidas de hoy', clase: 'ancho',
       accion: `<div class="navegador">${hayAyer ? `<button class="boton-texto" id="btn-repetir-ayer" data-accion="com-repetir-ayer" aria-label="Repetir las comidas de ayer">${icono('repetir')}Ayer</button>` : ''}${UI.botonAnadir('comida', 'Comida')}</div>`,
       cuerpo: `
         <ul class="macros" id="macros-hoy" aria-label="Macros de hoy">${macros}</ul>
@@ -386,12 +389,15 @@ Modulos.salud = (() => {
     const x = (i) => margen + (i * (ancho - 2 * margen)) / (pesos.length - 1);
     const y = (kg) => margen + (1 - (kg - min) / rango) * (alto - 2 * margen);
     const puntos = pesos.map((p, i) => `${x(i).toFixed(1)},${y(p.kg).toFixed(1)}`);
-    return `
-      <svg class="grafica" viewBox="0 0 ${ancho} ${alto}" role="img" aria-label="Evolución del peso: de ${Util.numero(pesos[0].kg, 1)} a ${Util.numero(pesos[pesos.length - 1].kg, 1)} kg. Objetivo: ${Util.numero(objetivo, 1)} kg.">
+    return UI.explorar({
+      id: 'grafica-peso', lectura: 'lectura-peso', etiqueta: 'Evolución del peso', n: pesos.length, clase: 'explorar-grafica',
+      cuerpo: `
+      <svg class="grafica" viewBox="0 0 ${ancho} ${alto}" aria-hidden="true">
         <line class="grafica-objetivo" x1="${margen}" x2="${ancho - margen}" y1="${y(objetivo).toFixed(1)}" y2="${y(objetivo).toFixed(1)}"/>
         <polyline class="grafica-linea" points="${puntos.join(' ')}"/>
-        ${pesos.map((p, i) => `<circle class="grafica-punto" cx="${x(i).toFixed(1)}" cy="${y(p.kg).toFixed(1)}" r="${i === pesos.length - 1 ? 4.5 : 3}"/>`).join('')}
-      </svg>`;
+        ${pesos.map((p, i) => `<circle class="grafica-punto" cx="${x(i).toFixed(1)}" cy="${y(p.kg).toFixed(1)}" r="${i === pesos.length - 1 ? 4.5 : 3}" ${UI.marca({ x: x(i) / ancho, g: `${Util.numero(p.kg, 1)} kg`, t: Util.fechaCorta(p.fecha), n: Math.abs(p.kg - objetivo) < 0.05 ? 'En tu objetivo' : `A ${Util.numero(Math.abs(p.kg - objetivo), 1)} kg del objetivo` })}/>`).join('')}
+      </svg>`,
+    }) + `<p class="lectura lectura-linea" id="lectura-peso"><span class="lec-n">De ${Util.numero(pesos[0].kg, 1)} a ${Util.numero(pesos[pesos.length - 1].kg, 1)} kg. Recorre la línea.</span></p>`;
   }
 
   function peso(v, { hoy }) {
@@ -420,7 +426,7 @@ Modulos.salud = (() => {
     const n = (estado.recetas || []).length;
     return `
       <a class="boton-dietas ancho" id="ir-recetas" href="#/recetas" aria-label="Recetas: ${Util.plural(n, 'receta guardada', 'recetas guardadas')}">
-        <span class="boton-dietas-emoji" aria-hidden="true">🍳</span>
+        <span class="boton-dietas-icono" aria-hidden="true">${icono('receta')}</span>
         <span class="boton-dietas-texto"><b>Recetas</b><span>${n ? Util.plural(n, 'receta guardada', 'recetas guardadas') : 'Guarda las de tus vídeos'} · con sus macros y el vídeo</span></span>
         <span class="boton-dietas-flecha" aria-hidden="true">${icono('siguiente')}</span>
       </a>`;
@@ -432,7 +438,7 @@ Modulos.salud = (() => {
     const h = Modulos.dietas.resumenHoy(hoy, estado);
     return `
       <a class="boton-dietas ancho" id="ir-dietas" href="#/dietas" aria-label="Dietas: menú de hoy, ${e(h.nombre)}${h.variante ? ` opción ${e(h.variante)}` : ''}, ${Util.numero(h.kcal)} kilocalorías">
-        <span class="boton-dietas-emoji" aria-hidden="true">🥗</span>
+        <span class="boton-dietas-icono" aria-hidden="true">${icono('dieta')}</span>
         <span class="boton-dietas-texto"><b>Dietas</b><span>Hoy · ${e(h.nombre.toLowerCase())}${h.variante ? ` ${e(h.variante)}` : ''} · ${Util.numero(h.kcal)} kcal</span></span>
         <span class="boton-dietas-flecha" aria-hidden="true">${icono('siguiente')}</span>
       </a>`;
@@ -444,11 +450,11 @@ Modulos.salud = (() => {
     return `
       ${UI.cabecera({ titulo: 'Gimnasio', subtitulo: 'Entrenamiento', extra: '<p><button class="enlace-nombre" id="ir-ejercicios" data-accion="ej-abrir">Biblioteca de ejercicios →</button></p>', accion: UI.botonPrincipal('entreno', 'Entreno') })}
       <div class="rejilla">
-        ${rutinas(ctx)}
         ${planSemanal(v, ctx)}
+        ${rutinas(ctx)}
+        ${progreso(ctx)}
         ${constancia(v, ctx)}
         ${entrenos(ctx)}
-        ${progreso(ctx)}
       </div>`;
   }
 

@@ -702,19 +702,19 @@ def clave_de_acceso():
 
 PAGINA_INICIO = """<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark"><meta name="theme-color" content="#17120f">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0f1430">
 <title>MhVida y MhFitness</title>
 <style>
   body {{ margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 20px; box-sizing: border-box;
-         background: #17120f; color: #f4ecdf; font: 17px/1.5 system-ui, -apple-system, sans-serif; }}
+         background: #0f1430; color: #f1f3ff; font: 17px/1.5 system-ui, -apple-system, sans-serif; }}
   main {{ width: 100%; max-width: 26rem; }}
-  h1 {{ font-size: 1.4rem; margin: 0 0 .3rem; }} p {{ color: #b8a998; margin: 0 0 1.4rem; }}
-  a.app {{ display: block; margin: 0 0 14px; padding: 18px 20px; border-radius: 16px; text-decoration: none; color: #f4ecdf;
-          background: #201a16; border: 1px solid #3a3028; }}
-  a.app b {{ display: block; font-size: 1.2rem; }} a.app span {{ color: #b8a998; font-size: .95rem; }}
-  a.app-organizacion {{ border-left: 6px solid #f1c58b; }} a.app-fitness {{ border-left: 6px solid #8fcba0; }}
-  a.app:focus-visible {{ outline: 3px solid #f1c58b; outline-offset: 2px; }}
-  .aviso {{ display: none; margin: 0 0 1.4rem; padding: 14px 16px; border-radius: 12px; background: #3a2418; color: #f4ecdf; }}
+  h1 {{ font-size: 1.4rem; margin: 0 0 .3rem; }} p {{ color: #b1b9dc; margin: 0 0 1.4rem; }}
+  a.app {{ display: block; margin: 0 0 14px; padding: 18px 20px; border-radius: 16px; text-decoration: none; color: #f1f3ff;
+          background: #1a2145; border: 0; }}
+  a.app b {{ display: block; font-size: 1.2rem; }} a.app span {{ color: #b1b9dc; font-size: .95rem; }}
+  a.app-organizacion {{ background: #ffb938; color: #1a1433; }} a.app-fitness {{ background: #74e39d; color: #07241a; }} a.app span {{ color: inherit; }}
+  a.app:focus-visible {{ outline: 3px solid #ffffff; outline-offset: 2px; }}
+  .aviso {{ display: none; margin: 0 0 1.4rem; padding: 14px 16px; border-radius: 12px; background: #333d6d; color: #f1f3ff; }}
   .instalada .aviso {{ display: block; }}
 </style></head><body><main>
 <h1>Tus apps</h1>
